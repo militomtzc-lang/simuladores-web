@@ -3,7 +3,7 @@
 <head>
 <script src="../isac-progreso.js"></script>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>ISAC Labs · ISAC-Krillion</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -216,32 +216,163 @@
    - nba: media cancha, cada respuesta es un tiro desde una zona distinta (sin scroll).
    - mlb: diamante; sencillo, doble, triple o jonrón y las carreras son el bono (3 outs = fin).
    - f1: parrilla de 20 autos; remontas posiciones; podio y victoria dan bono.
-   - legacy: partidas guardadas antes de las skins (reglas viejas: NFL desde la 25, TD = +70 aparte). */
+   - legacy: partidas guardadas antes de las skins (reglas viejas: NFL desde la 25, TD = +70 aparte).
+   Animaciones (2026-11-28): FX = partículas, anillos, textos flotantes, confeti y sacudida con SVG y la Web Animations
+   API; entre más nicho la respuesta (tier), más grande el efecto. Solo decoran: no tocan el estado ni el puntaje. */
 (function () {
   const NS = 'http://www.w3.org/2000/svg';
   const TXT = (x, y, t, o = {}) => `<text x="${x}" y="${y}" fill="${o.fill || '#fff'}" font-family="${o.font || 'Sora, sans-serif'}" font-size="${o.size || 16}" font-weight="${o.w || 800}" text-anchor="${o.anchor || 'middle'}"${o.op ? ` fill-opacity="${o.op}"` : ''}${o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.sw || 4}" paint-order="stroke"` : ''}${o.extra || ''}>${t}<\/text>`;
   const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ---------- efectos (FX): partículas, anillos, textos flotantes, confeti, sacudida ----------
+  // Todo es SVG + Web Animations API (element.animate). Solo decoran: nunca cambian el estado ni el puntaje.
+  // busyUntil = hasta cuándo hay animaciones en curso; el layout inmersivo espera a que termine para redibujar.
+  let busyUntil = 0;
+  const hold = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const FX = {
+    layer(svg) {
+      let g = svg.querySelector('#kfx');
+      if (!g) { g = document.createElementNS(NS, 'g'); g.id = 'kfx'; g.setAttribute('pointer-events', 'none'); svg.appendChild(g); }
+      return g;
+    },
+    node(parent, tag, attrs, html) {
+      const n = document.createElementNS(NS, tag);
+      Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v));
+      if (html) n.innerHTML = html;
+      parent.appendChild(n);
+      return n;
+    },
+    play(n, frames, o) {
+      if (!n.animate) { n.remove(); return; }
+      const a = n.animate(frames, { fill: 'forwards', easing: 'cubic-bezier(.2,.7,.3,1)', ...o });
+      hold((o.delay || 0) + o.duration);
+      a.onfinish = () => { const up = n.parentNode; n.remove(); if (up && up.id !== 'kfx' && up.tagName === 'g' && !up.childNodes.length) up.remove(); };
+    },
+    // explosión de partículas en (x, y)
+    burst(svg, x, y, colors, n = 14, power = 60, o = {}) {
+      if (reduceMotion()) return;
+      const L = FX.layer(svg), cs = [].concat(colors);
+      for (let i = 0; i < n; i++) {
+        const g = FX.node(L, 'g', { transform: `translate(${x} ${y})` });
+        const a = (Math.PI * 2 * i) / n + rnd(-0.3, 0.3), d = power * rnd(0.55, 1.15);
+        const shape = o.shape === 'rect' || (o.shape === 'mix' && i % 2)
+          ? FX.node(g, 'rect', { x: -3, y: -6, width: 6, height: 12, rx: 1.5, fill: cs[i % cs.length] })
+          : FX.node(g, 'circle', { r: rnd(2.5, o.big ? 7 : 5), fill: cs[i % cs.length] });
+        const gy = o.gravity || 0;
+        FX.play(shape, [
+          { transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 },
+          { transform: `translate(${(Math.cos(a) * d * 0.7).toFixed(1)}px, ${(Math.sin(a) * d * 0.7).toFixed(1)}px) rotate(${rnd(-200, 200).toFixed(0)}deg) scale(1)`, opacity: 1, offset: 0.55 },
+          { transform: `translate(${(Math.cos(a) * d).toFixed(1)}px, ${(Math.sin(a) * d + gy).toFixed(1)}px) rotate(${rnd(-360, 360).toFixed(0)}deg) scale(0.4)`, opacity: 0 }
+        ], { duration: o.dur || rnd(650, 1000), delay: o.delay || 0 });
+        shape.style.transformBox = 'fill-box'; shape.style.transformOrigin = 'center';
+        setTimeout(() => g.remove(), (o.delay || 0) + 1300);
+      }
+    },
+    // anillo expansivo
+    ring(svg, x, y, color, r1 = 60, o = {}) {
+      if (reduceMotion()) return;
+      const c = FX.node(FX.layer(svg), 'circle', { cx: x, cy: y, r: r1, fill: 'none', stroke: color, 'stroke-width': o.w || 6 });
+      c.style.transformBox = 'fill-box'; c.style.transformOrigin = 'center';
+      FX.play(c, [{ transform: 'scale(0.1)', opacity: 0.95 }, { transform: 'scale(1)', opacity: 0 }], { duration: o.dur || 700, delay: o.delay || 0 });
+    },
+    // texto que sube y se desvanece (p. ej. "+15 yd")
+    float(svg, x, y, text, color = '#ffffff', size = 30, o = {}) {
+      const t = FX.node(FX.layer(svg), 'text', { x, y, fill: color, 'font-family': 'Darker Grotesque, sans-serif', 'font-size': size, 'font-weight': 800, 'text-anchor': 'middle', stroke: '#0f172a', 'stroke-width': Math.max(4, size / 6), 'paint-order': 'stroke' });
+      t.textContent = text;
+      if (reduceMotion()) { setTimeout(() => t.remove(), 1400); hold(1400); return; }
+      t.style.transformBox = 'fill-box'; t.style.transformOrigin = 'center';
+      FX.play(t, [
+        { transform: 'translateY(0px) scale(0.4)', opacity: 0 },
+        { transform: 'translateY(-14px) scale(1.15)', opacity: 1, offset: 0.18 },
+        { transform: 'translateY(-26px) scale(1)', opacity: 1, offset: 0.7 },
+        { transform: `translateY(-${o.rise || 60}px) scale(0.95)`, opacity: 0 }
+      ], { duration: o.dur || 1500, delay: o.delay || 0 });
+    },
+    // confeti que cae sobre un rectángulo
+    confetti(svg, x, y, w, n = 40, o = {}) {
+      if (reduceMotion()) return;
+      const L = FX.layer(svg), cs = o.colors || ['#fde047', '#86efac', '#7dd3fc', '#fb923c', '#e879f9', '#ffffff'];
+      for (let i = 0; i < n; i++) {
+        const px = x + rnd(-w / 2, w / 2), r = FX.node(L, 'rect', { x: px, y: y + rnd(-40, 10), width: rnd(5, 9), height: rnd(9, 15), rx: 2, fill: cs[i % cs.length] });
+        r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center';
+        FX.play(r, [
+          { transform: 'translate(0px, -20px) rotate(0deg)', opacity: 0 },
+          { transform: `translate(${rnd(-20, 20).toFixed(0)}px, ${rnd(20, 60).toFixed(0)}px) rotate(${rnd(90, 300).toFixed(0)}deg)`, opacity: 1, offset: 0.25 },
+          { transform: `translate(${rnd(-60, 60).toFixed(0)}px, ${rnd(140, 260).toFixed(0)}px) rotate(${rnd(400, 900).toFixed(0)}deg)`, opacity: 0 }
+        ], { duration: rnd(1400, 2200), delay: rnd(0, 350), easing: 'cubic-bezier(.3,.1,.6,1)' });
+      }
+    },
+    // destello de color sobre la parte visible del SVG
+    flash(svg, color, op = 0.45) {
+      if (reduceMotion()) return;
+      const vb = (svg.getAttribute('viewBox') || '0 0 600 600').split(/\s+/).map(Number);
+      const r = FX.node(FX.layer(svg), 'rect', { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: color });
+      FX.play(r, [{ opacity: op }, { opacity: 0 }], { duration: 650, easing: 'ease-out' });
+    },
+    // sacudida de la cancha (el contenedor, no el SVG, para no pelear con la cámara)
+    shake(svg, amp = 6) {
+      if (reduceMotion() || !svg.parentElement || !svg.parentElement.animate) return;
+      const k = [0, -1, 0.8, -0.6, 0.4, -0.2, 0].map((f, i) => ({ transform: `translate(${(f * amp).toFixed(1)}px, ${(i % 2 ? -1 : 1) * f * amp * 0.4}px)` }));
+      svg.parentElement.animate(k, { duration: 420, easing: 'ease-out' });
+    },
+    // estela: pequeñas rayas que quedan detrás del balón
+    streak(svg, x, y, ang, color) {
+      if (reduceMotion()) return;
+      const l = 26, dx = Math.cos(ang) * l, dy = Math.sin(ang) * l;
+      const n = FX.node(FX.layer(svg), 'line', { x1: x, y1: y, x2: (x - dx).toFixed(1), y2: (y - dy).toFixed(1), stroke: color, 'stroke-width': 5, 'stroke-linecap': 'round' });
+      FX.play(n, [{ opacity: 0.85 }, { opacity: 0 }], { duration: 380, easing: 'linear' });
+    }
+  };
+
   // ---------- animación: balón a lo largo de un path (y cámara que lo sigue en las canchas largas) ----------
+  // opts: dur, lift (escala en el punto alto), arc (altura del vuelo en unidades: el balón sube y su sombra se queda en
+  // el piso), spin (grados por vuelo), aim (gira el balón hacia donde va), trail (dibuja el path mientras avanza),
+  // streak (color de la estela), follow (cámara), done.
   let anim = 0;
   function animateBall(svg, pathId, ballId, opts = {}) {
     const path = svg.querySelector('#' + pathId), ball = svg.querySelector('#' + ballId);
     if (!path || !ball || !path.getTotalLength) { if (opts.done) opts.done(); return; }
     const len = path.getTotalLength(), dur = opts.dur || 1200, t0 = performance.now();
     if (anim) cancelAnimationFrame(anim);
-    const place = k => {
-      const p = path.getPointAtLength(len * k);
-      ball.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})${opts.lift ? ` scale(${(1 + opts.lift * Math.sin(Math.PI * k)).toFixed(3)})` : ''}`);
+    hold(dur + 120);
+    let shadow = null;
+    if (opts.arc) {
+      shadow = document.createElementNS(NS, 'ellipse');
+      shadow.setAttribute('rx', 11); shadow.setAttribute('ry', 5); shadow.setAttribute('fill', '#0f172a');
+      ball.parentNode.insertBefore(shadow, ball);
+    }
+    const trail = opts.trail && !path.getAttribute('stroke-dasharray');
+    if (trail) { path.setAttribute('stroke-dasharray', `${len.toFixed(1)} ${len.toFixed(1)}`); path.setAttribute('stroke-dashoffset', len.toFixed(1)); }
+    let lastStreak = 0;
+    const place = (k, now) => {
+      const p = path.getPointAtLength(len * k), q = path.getPointAtLength(Math.min(len, len * k + 2));
+      const ang = Math.atan2(q.y - p.y, q.x - p.x), h = opts.arc ? opts.arc * Math.sin(Math.PI * k) : 0;
+      const sc = 1 + (opts.lift || 0) * Math.sin(Math.PI * k);
+      const rot = (opts.aim ? ang * 180 / Math.PI + 90 : 0) + (opts.spin || 0) * k;
+      ball.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - h).toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(3)})`);
+      if (shadow) {
+        shadow.setAttribute('cx', p.x.toFixed(1)); shadow.setAttribute('cy', (p.y + 6).toFixed(1));
+        shadow.setAttribute('opacity', (0.38 - 0.22 * Math.sin(Math.PI * k)).toFixed(2));
+        shadow.setAttribute('rx', (11 - 4 * Math.sin(Math.PI * k)).toFixed(1));
+      }
+      if (trail) path.setAttribute('stroke-dashoffset', (len * (1 - k)).toFixed(1));
+      if (opts.streak && now - lastStreak > 45 && k > 0.02 && k < 0.98) { lastStreak = now; FX.streak(svg, p.x, p.y - h, ang, opts.streak); }
       if (opts.follow) opts.follow(p);
     };
-    if (reduceMotion()) { place(1); if (opts.done) opts.done(); return; }
+    const finish = () => {
+      if (shadow) shadow.remove();
+      if (trail) { path.removeAttribute('stroke-dasharray'); path.removeAttribute('stroke-dashoffset'); }
+      if (opts.done) opts.done();
+    };
+    if (reduceMotion()) { place(1, 0); finish(); return; }
     const step = now => {
       const k = Math.min(1, (now - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      place(e);
+      place(e, now);
       anim = k < 1 ? requestAnimationFrame(step) : 0;
-      if (k >= 1 && opts.done) opts.done();
+      if (k >= 1) finish();
     };
-    place(0);
+    place(0, t0);
     anim = requestAnimationFrame(step);
   }
 
@@ -304,7 +435,14 @@
 
   let cam = null, camRaf = 0;
   function setView(svg, c) { svg.setAttribute('viewBox', `0 ${c.y.toFixed(1)} ${FW} ${c.h.toFixed(1)}`); }
-  function camFor(yPix) { return { y: Math.max(0, Math.min(FH - VH, yPix - 230)), h: VH }; }
+  // alto visible de la cámara: en la pantalla inmersiva se ajusta a la proporción real de la cancha en pantalla
+  // (con el teclado abierto la escena es más ancha que alta y se ven menos yardas, sin bandas vacías a los lados)
+  let VHd = VH;
+  function fitView(svg) {
+    const r = svg.getBoundingClientRect();
+    if (r.width > 40 && r.height > 40) VHd = Math.round(Math.max(360, Math.min(1100, FW * r.height / r.width)));
+  }
+  function camFor(yPix) { return { y: Math.max(0, Math.min(FH - VHd, yPix - VHd * 0.3)), h: VHd }; }
   function camTo(svg, to, dur = 900) {
     if (camRaf) cancelAnimationFrame(camRaf);
     if (!cam || reduceMotion()) { cam = to; setView(svg, cam); return; }
@@ -330,6 +468,7 @@
 
   function renderField(sk, svg, st, ctx) {
     const { plays, done, lastDrawn, onPlay } = ctx;
+    fitView(svg);
     let s = sk.background();
     plays.forEach((p, i) => {
       const d = fieldPath(p), col = p.result === 'gain' ? sk.types[p.tier].color : p.result === 'inc' ? '#fecaca' : '#ef4444';
@@ -362,25 +501,71 @@
       g.addEventListener('click', () => onPlay(i));
       g.addEventListener('mouseenter', () => onPlay(i));
     });
-    if (isNew) {
-      const target = done ? null : camFor(Y(st.yard));
-      animateBall(svg, `kp${plays.length - 1}`, 'kball', {
-        dur: 700 + Math.min(1300, Math.abs((last.td ? GOAL_Y : Y(last.to)) - Y(last.from)) * 2.2),
-        lift: last.result === 'gain' && last.tier > 1 ? 0.6 : 0,
-        follow: p => { if (camRaf) cancelAnimationFrame(camRaf); cam = camFor(p.y); setView(svg, cam); },
-        done: () => {
-          if (last.td) { const ez = svg.querySelector('#endzone'); if (ez) ez.classList.add('td-flash'); }
-          if (done) camTo(svg, overview(sk, plays), 1200);
-        }
-      });
-    } else if (done && plays.length) camTo(svg, overview(sk, plays));
+    if (isNew) fieldPlayFx(sk, svg, last, done, plays);
+    else if (done && plays.length) camTo(svg, overview(sk, plays));
     else camTo(svg, camFor(Y(st.yard)));
   }
+
+  // animación de una jugada nueva en las canchas largas: compañero que corre la ruta, defensa que llega tarde,
+  // balón con sombra y estela, y al caer: anillo, partículas y yardas flotando (más grandes entre más nicho).
+  function fieldPlayFx(sk, svg, last, done, plays) {
+    const x1 = last.x1 ?? 300, y1 = Y(last.from), gain = last.result === 'gain';
+    const x2 = last.result === 'sack' ? x1 : (last.x2 ?? x1);
+    const y2 = last.result === 'inc' ? Math.min(Y(100) - 10, y1 + 150) : last.td ? GOAL_Y : Y(last.to);
+    const tier = gain ? last.tier : 0, col = gain ? sk.types[tier].color : '#fecaca';
+    const dur = 700 + Math.min(1300, Math.abs(y2 - y1) * 2.2);
+    const pass = gain ? tier > 1 : last.result === 'inc';
+    // compañero (y en jugadas grandes un defensa que no alcanza): solo decoran
+    if (pass && !reduceMotion() && sk.mate) {
+      const L = FX.layer(svg);
+      // el <g> de afuera fija la posición (atributo) y el de adentro se anima con CSS (si no, el CSS pisa al atributo)
+      const mate = FX.node(FX.node(L, 'g', { transform: `translate(${x1 + (x2 >= x1 ? 30 : -30)} ${y1 + 16})` }), 'g', {}, sk.mate());
+      FX.play(mate, [{ transform: 'translate(0px,0px)' }, { transform: `translate(${(x2 - x1 - (x2 >= x1 ? 30 : -30)).toFixed(0)}px, ${(y2 - y1 - 16).toFixed(0)}px)` }], { duration: dur * 0.92, easing: 'ease-in-out' });
+      if (tier >= 3 || last.result === 'inc') {
+        const dx0 = x2 + (x2 >= 300 ? -110 : 110), dy0 = y2 - 40;
+        const def = FX.node(FX.node(L, 'g', { transform: `translate(${dx0} ${dy0})` }), 'g', {}, sk.rival());
+        const miss = last.result === 'inc' ? 0 : 34;
+        FX.play(def, [{ transform: 'translate(0px,0px)' }, { transform: `translate(${(x2 - dx0 + (x2 >= 300 ? -miss : miss)).toFixed(0)}px, ${(y2 - dy0 + 8).toFixed(0)}px)` }], { duration: dur, easing: 'ease-in' });
+      }
+    }
+    if (last.result === 'sack') { FX.ring(svg, x1, y1, '#ef4444', 70); FX.shake(svg, 7); }
+    animateBall(svg, `kp${plays.length - 1}`, 'kball', {
+      dur,
+      arc: pass ? Math.min(150, 20 + Math.abs(y2 - y1) * 0.22) : 0,
+      lift: pass ? 0.35 : 0,
+      aim: sk.id === 'nfl' || sk.id === 'legacy', spin: sk.id === 'nfl' || sk.id === 'legacy' ? 0 : 900,
+      trail: gain, streak: gain && tier >= 4 ? col : null,
+      follow: p => { if (camRaf) cancelAnimationFrame(camRaf); fitView(svg); cam = camFor(p.y); setView(svg, cam); },
+      done: () => {
+        if (gain) {
+          FX.ring(svg, x2, y2, col, 40 + tier * 14);
+          FX.burst(svg, x2, y2, [col, '#ffffff'], 8 + tier * 4, 30 + tier * 16, { big: tier >= 4 });
+          FX.float(svg, x2, y2 - 24, `+${last.yards} ${sk.unit}`, col, 28 + tier * 4);
+          if (tier >= 4) { FX.shake(svg, tier === 5 ? 10 : 5); FX.ring(svg, x2, y2, '#ffffff', 90 + tier * 10, { delay: 120, w: 3 }); }
+          if (tier === 5) FX.flash(svg, col, 0.35);
+        } else if (last.result === 'inc') {
+          FX.burst(svg, x2, y2, ['#fecaca', '#94a3b8'], 8, 30);
+          FX.float(svg, x2, y2 - 20, '✕ ' + sk.fail.inc.name, '#fecaca', 26);
+        } else {
+          FX.float(svg, x1, y1 - 20, `${last.yards} ${sk.unit}`, '#fca5a5', 30);
+        }
+        if (last.td) {
+          const ez = svg.querySelector('#endzone'); if (ez) ez.classList.add('td-flash');
+          FX.confetti(svg, 300, Y(100) - 60, 520, 60);
+          FX.burst(svg, x2, y2, ['#fde047', '#ffffff', col], 26, 130, { big: true, shape: 'mix' });
+          FX.float(svg, 300, Y(100) + 70, sk.goalName, '#fde047', 64, { dur: 2000, rise: 40 });
+          FX.shake(svg, 9);
+        }
+        if (done) setTimeout(() => camTo(svg, overview(sk, plays), 1200), last.td ? 900 : 350);
+      }
+    });
+  }
+
   function overview(sk, plays) {
     const yds = plays.flatMap(p => [p.from, p.to]);
     const top = Math.max(0, Y(Math.min(sk.start, ...yds)) - 90);
     const bot = Math.min(FH, plays.some(p => p.td) ? FH : Y(Math.max(...yds)) + 160);
-    const h = Math.max(VH, bot - top);
+    const h = Math.max(VHd, bot - top);
     return { y: Math.max(0, Math.min(top, FH - h)), h };
   }
 
@@ -444,6 +629,8 @@
   }
   const ballNFL = () => `<ellipse rx="10" ry="15" fill="#8b4513" stroke="#fff" stroke-width="2"/><line x1="0" y1="-6" x2="0" y2="6" stroke="#fff" stroke-width="2"/>`;
   const ballFut = () => `<circle r="12" fill="#fff" stroke="#0f172a" stroke-width="2"/><path d="M0 -5 L5 -1 L3 5 L-3 5 L-5 -1 Z" fill="#0f172a"/>`;
+  // jugador visto desde arriba: hombros + casco/cabeza + número
+  const player = (c, n, num) => `<ellipse rx="15" ry="9" fill="${c}" stroke="#0f172a" stroke-width="2"/><circle r="7" fill="${c}" stroke="${n}" stroke-width="2"/>${TXT(0, 4, num, { size: 9, fill: n })}`;
   const ballMulti = () => `<circle r="12" fill="#00593f" stroke="#fff" stroke-width="3"/>${TXT(0, 5, 'I', { size: 14 })}`;
 
   const COLORS = { 1: '#fde047', 2: '#86efac', 3: '#7dd3fc', 4: '#fb923c', 5: '#e879f9' };
@@ -460,7 +647,7 @@
     types: T(['Carrera por el centro', 'Pase corto a la banda', 'Pase intermedio', 'Jugada explosiva', 'Bomba'], ['🏃', '🎯', '🏈', '💥', '🚀']),
     fail: { inc: { name: 'Pase incompleto', emoji: '✕', text: 'Se acabaron los intentos: 0 yardas.' }, sack: { name: 'Sack', emoji: '🛑', text: 'Se acabó el reloj: 5 yardas de pérdida.' } },
     intro: s => `Arrancas en tu yarda ${s.start} y bajas hacia la end zone rival. Cada respuesta es un pase a otra zona del campo: la carrera va por el centro, el pase corto a la banda y la <strong>bomba<\/strong> cruza media cancha. Touchdown = <strong>+${s.bonus}<\/strong> y el balón vuelve a tu ${s.start}.`,
-    background: bgNFL, ball: ballNFL
+    background: bgNFL, ball: ballNFL, mate: () => player('#00593f', '#ffffff', 88), rival: () => player('#b91c1c', '#ffffff', 24)
   });
   SKINS.fut = fieldSkin({
     id: 'fut', nombre: 'Fútbol', strikeLabel: 'PÉRDIDAS', sticker: 'fut1', start: 10, yd: { 1: 3, 2: 8, 3: 15, 4: 25, 5: 50 }, sackYd: 5, bonus: 70,
@@ -471,7 +658,7 @@
     types: T(['Toque corto', 'Pase filtrado', 'Conducción', 'Contragolpe', 'Pase largo de 50 m'], ['👟', '🎯', '⚽', '💨', '🚀']),
     fail: { inc: { name: 'Pase interceptado', emoji: '✕', text: 'Se acabaron los intentos: no avanzas.' }, sack: { name: 'Fuera de lugar', emoji: '🚩', text: 'Se acabó el reloj: retrocedes 5 metros.' } },
     intro: s => `Sales desde tu área (metro ${s.start}) y la portería rival está a 100 m. Cada respuesta es un pase o conducción hacia otra zona de la cancha; entre más nicho, más profundo. Gol = <strong>+${s.bonus}<\/strong> y vuelves a salir desde tu área.`,
-    background: bgFut, ball: ballFut
+    background: bgFut, ball: ballFut, mate: () => player('#00593f', '#fde047', 10), rival: () => player('#1e3a8a', '#ffffff', 4)
   });
   SKINS.multi = fieldSkin({
     id: 'multi', nombre: 'Multideporte', strikeLabel: 'FALLAS', sticker: 'isacbot', start: 10, yd: { 1: 3, 2: 8, 3: 15, 4: 25, 5: 50 }, sackYd: 5, bonus: 70,
@@ -539,7 +726,9 @@
       s += `<circle cx="300" cy="280" r="70" ${L}/><path d="M 36 30 L 36 140 A 268 268 0 0 0 564 140 L 564 30" ${L}/>`;
       s += `<path d="M 255 86 A 45 45 0 0 0 345 86" ${L}/><rect x="10" y="10" width="580" height="580" ${L}/>`;
       s += `<path d="M 200 590 A 100 100 0 0 1 400 590" ${L}/>` + TXT(300, 572, 'ISAC', { size: 34, font: 'Darker Grotesque, sans-serif', op: 0.8 });
-      s += `<line x1="260" y1="56" x2="340" y2="56" stroke="#ffffff" stroke-width="6"/><circle id="hoop" cx="${HOOP.x}" cy="${HOOP.y}" r="16" fill="none" stroke="#ea580c" stroke-width="5"/>`;
+      s += `<line x1="260" y1="56" x2="340" y2="56" stroke="#ffffff" stroke-width="6"/>`;
+      s += `<g id="knet" style="transform-box:fill-box;transform-origin:50% 0%"><path d="M 286 90 L 291 112 L 300 117 L 309 112 L 314 90 M 291 112 L 300 96 L 309 112 M 286 90 L 300 117 L 314 90" fill="none" stroke="#ffffff" stroke-opacity="0.85" stroke-width="2"/><\/g>`;
+      s += `<circle id="hoop" cx="${HOOP.x}" cy="${HOOP.y}" r="16" fill="none" stroke="#ea580c" stroke-width="5"/>`;
       if (!done) [1, 2, 3, 4, 5].forEach(t => {
         const [x, y] = SPOTS[t][plays.length % 2];
         s += `<g opacity="0.8"><circle cx="${x}" cy="${y}" r="15" fill="${COLORS[t]}" stroke="#0f172a" stroke-opacity="0.4"/>${TXT(x, y + 4, 'T' + t, { fill: '#0f172a', size: 11 })}<\/g>`;
@@ -557,8 +746,41 @@
       if (last && last.td && done) s += TXT(300, 360, '🔥 EN LLAMAS', { size: 34, font: 'Darker Grotesque, sans-serif', stroke: '#0f172a', sw: 6 });
       svg.innerHTML = s;
       svg.querySelectorAll('g[data-play]').forEach(g => { const i = +g.dataset.play; g.addEventListener('click', () => onPlay(i)); g.addEventListener('mouseenter', () => onPlay(i)); });
-      if (isNew && last.result !== 'sack') animateBall(svg, `kp${plays.length - 1}`, 'kball', { dur: 1100, lift: 0.5, done: () => { const b = svg.querySelector('#kball'); if (b) b.remove(); if (last.result === 'gain') { const h = svg.querySelector('#hoop'); if (h) h.classList.add('td-flash'); } } });
-      else if (isNew) { const b = svg.querySelector('#kball'); if (b) b.remove(); }
+      if (isNew && last.result !== 'sack') {
+        const ok = last.result === 'gain', col = ok ? COLORS[last.tier] : '#fecaca';
+        animateBall(svg, `kp${plays.length - 1}`, 'kball', {
+          dur: 900 + (ok ? last.tier * 90 : 300), lift: 0.35, arc: 40 + (ok ? last.tier * 18 : 50), spin: -720, trail: ok, streak: ok && last.tier >= 4 ? col : null,
+          done: () => {
+            const b = svg.querySelector('#kball'); if (b) b.remove();
+            if (ok) {
+              const h = svg.querySelector('#hoop'); if (h) h.classList.add('td-flash');
+              const net = svg.querySelector('#knet');
+              if (net && net.animate && !reduceMotion()) { net.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(1.45) scaleX(0.85)' }, { transform: 'scaleY(0.9)' }, { transform: 'scaleY(1)' }], { duration: 650 }); hold(650); }
+              FX.ring(svg, HOOP.x, HOOP.y, col, 50 + last.tier * 10);
+              FX.burst(svg, HOOP.x, HOOP.y, [col, '#ffffff', '#ea580c'], 10 + last.tier * 4, 40 + last.tier * 12, { big: last.tier >= 4 });
+              FX.float(svg, HOOP.x, HOOP.y + 70, `+${last.yards}`, col, 40 + last.tier * 4);
+              if (last.tier >= 4) FX.shake(svg, last.tier === 5 ? 9 : 5);
+              if (last.tier === 5) FX.flash(svg, col, 0.3);
+              if (last.td) {
+                FX.burst(svg, HOOP.x, HOOP.y + 20, ['#f97316', '#facc15', '#ef4444'], 30, 120, { gravity: -90, big: true, dur: 1300 });
+                FX.float(svg, 300, 330, '🔥 EN LLAMAS', '#facc15', 46, { delay: 250, dur: 1800 });
+                FX.flash(svg, '#f97316', 0.3);
+              }
+            } else {
+              // rebota en el aro y sale
+              const ex = HOOP.x + (plays.length % 2 ? 26 : -26), ey = HOOP.y + 20;
+              const g = FX.node(FX.node(FX.layer(svg), 'g', { transform: `translate(${ex} ${ey})` }), 'g', {}, `<circle r="13" fill="#ea580c" stroke="#7c2d12" stroke-width="2"/>`);
+              const dir = plays.length % 2 ? 1 : -1;
+              FX.play(g, [{ transform: 'translate(0px,0px)' }, { transform: `translate(${dir * 40}px,-30px)`, offset: 0.35 }, { transform: `translate(${dir * 90}px,60px)`, offset: 0.75 }, { transform: `translate(${dir * 110}px,40px)`, opacity: 0 }], { duration: 900, easing: 'ease-out' });
+              FX.float(svg, HOOP.x, HOOP.y + 80, '✕ ' + this.fail.inc.name, '#fecaca', 30);
+            }
+          }
+        });
+      } else if (isNew) {
+        const b = svg.querySelector('#kball'); if (b) b.remove();
+        FX.flash(svg, '#ef4444', 0.3); FX.shake(svg, 6);
+        FX.float(svg, 300, 330, '⏱ 24', '#fca5a5', 60, { dur: 1700 });
+      }
     }
   };
 
@@ -568,6 +790,30 @@
   const HOME = { x: 300, y: 520 }, BASES = [[400, 420], [300, 320], [200, 420]];
   const MLB_BASES = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 4 }, RUN_BONUS = 20;
   const MLB_LAND = { 1: [[210, 260], [395, 255]], 2: [[150, 205], [450, 200]], 3: [[95, 260], [505, 255]], 4: [[220, 120], [380, 115]], 5: [[300, 30], [300, 30]] };
+  const runner = (x, y) => `<circle cx="${x}" cy="${y - 22}" r="11" fill="#00593f" stroke="#fff" stroke-width="3"/>${TXT(x, y - 18, '🏃', { size: 12 })}`;
+  // corredores que avanzan base por base (antes -> después); los que anotan sueltan "+1" en home
+  function runRunners(svg, last, delay) {
+    if (reduceMotion() || !last.before) return;
+    const PTS = [[HOME.x, HOME.y], ...BASES, [HOME.x, HOME.y]], n = MLB_BASES[last.tier], STEP = 330;
+    const L = FX.layer(svg);
+    const movers = last.before.map((on, i) => (on ? i + 1 : -1)).filter(i => i > 0).concat([0]);
+    let maxEnd = 0;
+    movers.forEach(i0 => {
+      const way = PTS.slice(i0, Math.min(4, i0 + n) + 1), [sx, sy] = way[0];
+      const outer = FX.node(L, 'g', { transform: `translate(${sx} ${sy})` });
+      const g = FX.node(outer, 'g', {}, runner(0, 0));
+      const frames = way.map(([x, y], j) => ({ transform: `translate(${x - sx}px, ${y - sy}px)`, offset: way.length > 1 ? j / (way.length - 1) : 1 }));
+      const dur = STEP * (way.length - 1), scores = i0 + n >= 4;
+      if (scores) frames.push({ transform: frames[frames.length - 1].transform, opacity: 0, offset: 1 }), frames[frames.length - 2].offset = 0.92;
+      if (g.animate) {
+        const a = g.animate(frames, { duration: Math.max(1, dur + (scores ? 200 : 0)), delay, fill: 'forwards', easing: 'linear' });
+        a.onfinish = () => { outer.remove(); if (scores) { FX.float(svg, HOME.x, HOME.y - 30, '+1', '#fde047', 34); FX.burst(svg, HOME.x, HOME.y, ['#fde047', '#ffffff'], 12, 50); } };
+      }
+      maxEnd = Math.max(maxEnd, delay + dur + 200);
+    });
+    hold(maxEnd + 200);
+    setTimeout(() => svg.querySelectorAll('.krunner').forEach(r => r.setAttribute('opacity', '1')), maxEnd);
+  }
   SKINS.mlb = {
     id: 'mlb', kind: 'diamond', scroll: false, aspect: '1 / 1', strikeLabel: 'OUTS', nombre: 'MLB', sticker: 'beis', hudLabel: 'CARRERAS',
     subtitle: 'Responde lo más nicho posible: entre más rara tu respuesta, más lejos se va la pelota.',
@@ -612,9 +858,11 @@
       s += `<circle cx="300" cy="420" r="16" fill="#b5793f"/><rect x="292" y="417" width="16" height="5" fill="#fff"/>`;
       s += `<path d="M 290 512 L 310 512 L 310 522 L 300 532 L 290 522 Z" fill="#fff"/>`;
       const bases = (st.bases || [0, 0, 0]);
+      const last0 = plays[plays.length - 1], fresh = last0 && plays.length - 1 > lastDrawn && last0.result === 'gain' && last0.before && !reduceMotion();
       BASES.forEach(([x, y], i) => {
         s += `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" fill="#fff" transform="rotate(45 ${x} ${y})"/>`;
-        if (bases[i]) s += `<g><circle cx="${x}" cy="${y - 22}" r="11" fill="#00593f" stroke="#fff" stroke-width="3"/>${TXT(x, y - 18, '🏃', { size: 12 })}<\/g>`;
+        // en un batazo nuevo los corredores finales aparecen cuando terminan de correr (ver runRunners)
+        if (bases[i]) s += `<g class="krunner"${fresh ? ' opacity="0"' : ''}>${runner(x, y)}<\/g>`;
       });
       s += TXT(510, 560, `${st.runs || 0} C`, { size: 26, font: 'Darker Grotesque, sans-serif', stroke: '#0f172a', sw: 5 });
       plays.forEach((p, i) => {
@@ -627,7 +875,31 @@
       if (isNew) s += `<g id="kball"><circle r="8" fill="#fff" stroke="#dc2626" stroke-width="2"/><\/g>`;
       svg.innerHTML = s;
       svg.querySelectorAll('g[data-play]').forEach(g => { const i = +g.dataset.play; g.addEventListener('click', () => onPlay(i)); g.addEventListener('mouseenter', () => onPlay(i)); });
-      if (isNew) animateBall(svg, `kp${plays.length - 1}`, 'kball', { dur: 1000 + last.tier * 150, lift: 1.2, done: () => { const b = svg.querySelector('#kball'); if (b) b.remove(); } });
+      const lastAny = plays[plays.length - 1], isNewAny = lastAny && plays.length - 1 > lastDrawn;
+      if (isNew) {
+        const col = COLORS[last.tier], hr = last.tier >= 4, dur = 1000 + last.tier * 150;
+        FX.ring(svg, HOME.x, HOME.y, '#ffffff', 40, { w: 4 });
+        animateBall(svg, `kp${plays.length - 1}`, 'kball', {
+          dur, lift: 0.6, arc: 40 + last.tier * 28, spin: 1080, trail: true, streak: hr ? col : null,
+          done: () => {
+            const b = svg.querySelector('#kball'); if (b) b.remove();
+            FX.ring(svg, last.x1, last.y1, col, 40 + last.tier * 10);
+            FX.burst(svg, last.x1, last.y1, [col, '#ffffff'], 10 + last.tier * 3, 30 + last.tier * 12, { big: hr });
+            FX.float(svg, last.x1, last.y1 - 22, this.types[last.tier].name.toUpperCase(), col, 26 + last.tier * 3);
+            if (hr) {
+              [[160, 90, 0], [440, 80, 220], [300, 50, 440]].forEach(([fx, fy, dl]) => FX.burst(svg, fx, fy, ['#fde047', '#e879f9', '#7dd3fc', '#ffffff'], 22, 90, { delay: dl, dur: 1100 }));
+              FX.shake(svg, last.tier === 5 ? 10 : 6);
+              if (last.tier === 5) FX.flash(svg, col, 0.3);
+            }
+          }
+        });
+        runRunners(svg, last, dur * 0.45);
+      } else if (isNewAny) {
+        const k = lastAny.result === 'inc';
+        FX.float(svg, HOME.x, HOME.y - 40, k ? 'K' : 'DOBLE PLAY', '#fecaca', k ? 90 : 44, { dur: 1600 });
+        FX.ring(svg, HOME.x, HOME.y, '#ef4444', 70);
+        FX.shake(svg, 6);
+      }
     }
   };
 
@@ -674,10 +946,16 @@
       for (let i = 0; i < 12; i++) s += `<rect x="${150 + i * 25}" y="${i % 2 ? 30 : 42}" width="25" height="12" fill="#fff"/>`;
       s += `<rect x="150" y="54" width="300" height="104" fill="#fde047" opacity="0.12"/>` + TXT(500, 110, 'PODIO', { size: 16, fill: '#fde047' });
       const me = done || !plays.length ? (st.pos || 20) : (plays[plays.length - 1].to);
+      const lp = plays[plays.length - 1], fresh = lp && plays.length - 1 > lastDrawn && lp.from !== lp.to && !reduceMotion();
+      // en una vuelta nueva los autos arrancan donde estaban y los rebasados (o los que te rebasan) se recorren un lugar
+      const empty = fresh ? lp.from : me, lo = fresh ? Math.min(lp.from, lp.to) : 0, hi = fresh ? Math.max(lp.from, lp.to) : -1;
       for (let pos = 1; pos <= 20; pos++) {
         const { x, y } = slot(pos);
         s += `<line x1="${x - 34}" y1="${y - 14}" x2="${x + 34}" y2="${y - 14}" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>` + TXT(pos % 2 ? 175 : 425, y + 5, 'P' + pos, { size: 11, op: 0.7 });
-        if (pos !== me) s += `<rect x="${x - 12}" y="${y - 10}" width="24" height="30" rx="7" fill="#94a3b8"/>`;
+        if (pos === empty) continue;
+        const moving = fresh && pos >= lo && pos <= hi;
+        const dest = moving ? slot(lp.to < lp.from ? pos + 1 : pos - 1) : null;
+        s += `<g${moving ? ` class="kcar-move" data-dx="${dest.x - x}" data-dy="${dest.y - y}"` : ''}><rect x="${x - 12}" y="${y - 10}" width="24" height="30" rx="7" fill="#94a3b8"/><\/g>`;
       }
       if (!done) [1, 2, 3, 4, 5].forEach(t => { const p = Math.max(1, (st.pos || 20) - F1_GAIN[t]), { y } = slot(p); s += `<g opacity="0.85"><circle cx="${560}" cy="${y + 4}" r="13" fill="${COLORS[t]}"/>${TXT(560, y + 8, 'T' + t, { fill: '#0f172a', size: 11 })}<line x1="470" y1="${y + 4}" x2="545" y2="${y + 4}" stroke="${COLORS[t]}" stroke-dasharray="4 4" stroke-width="2"/><\/g>`; });
       plays.forEach((p, i) => { s += `<g data-play="${i}" style="cursor:pointer">${TXT(40, 70 + i * 40, `${i + 1}·P${p.to}`, { size: 14, fill: p.result === 'gain' ? COLORS[p.tier] : '#fecaca', anchor: 'start' })}<title>${ctx.esc(this.tip(p))}<\/title><\/g>`; });
@@ -687,8 +965,32 @@
       s += `<g id="kcar" transform="translate(${a.x} ${a.y + 5})"><rect x="-14" y="-17" width="28" height="36" rx="8" fill="#00593f" stroke="#fde047" stroke-width="3"/>${TXT(0, 6, 'ISAC', { size: 9 })}<\/g>`;
       svg.innerHTML = s;
       svg.querySelectorAll('g[data-play]').forEach(g => { const i = +g.dataset.play; g.addEventListener('click', () => onPlay(i)); g.addEventListener('mouseenter', () => onPlay(i)); });
-      if (isNew) animateBall(svg, 'kcar-path', 'kcar', { dur: 900 + Math.abs(last.from - last.to) * 90 });
-      else { const c = svg.querySelector('#kcar'); if (c) c.setAttribute('transform', `translate(${b.x} ${b.y + 5})`); }
+      if (isNew) {
+        const dur = 900 + Math.abs(last.from - last.to) * 90, ok = last.result === 'gain', col = ok ? COLORS[last.tier] : '#fecaca';
+        svg.querySelectorAll('.kcar-move').forEach(g => {
+          if (!g.animate || reduceMotion()) return;
+          g.animate([{ transform: 'translate(0px,0px)' }, { transform: `translate(${g.dataset.dx}px, ${g.dataset.dy}px)` }], { duration: dur * 0.9, delay: dur * 0.1, fill: 'forwards', easing: 'ease-in-out' });
+        });
+        animateBall(svg, 'kcar-path', 'kcar', {
+          dur, spin: last.result === 'sack' ? 720 : 0, streak: ok ? col : null,
+          done: () => {
+            if (ok) {
+              FX.burst(svg, b.x, b.y, [col, '#ffffff'], 8 + last.tier * 3, 30 + last.tier * 10);
+              FX.float(svg, b.x, b.y - 24, `P${last.to}`, col, 30 + last.tier * 3);
+              if (last.tier >= 4) FX.shake(svg, last.tier === 5 ? 9 : 5);
+              if (last.xb) {
+                FX.confetti(svg, 300, 40, 300, last.to === 1 ? 70 : 40);
+                FX.float(svg, 300, 200, this.eventText(last), '#fde047', 56, { delay: 150, dur: 2000 });
+                FX.flash(svg, '#fde047', 0.3);
+              }
+            } else if (last.result === 'sack') {
+              FX.burst(svg, b.x, b.y, ['#94a3b8', '#e2e8f0'], 14, 50, { dur: 1100 });
+              FX.float(svg, b.x, b.y - 24, '🌀 ' + this.fail.sack.name, '#fca5a5', 28);
+              FX.shake(svg, 7);
+            } else FX.float(svg, b.x, b.y - 24, this.fail.inc.name, '#fecaca', 26);
+          }
+        });
+      } else { const c = svg.querySelector('#kcar'); if (c) c.setAttribute('transform', `translate(${b.x} ${b.y + 5})`); }
     }
   };
 
@@ -697,6 +999,8 @@
   window.KRILLION_SKINS = SKINS;
   window.krillionSkinFor = sport => BY_SPORT[sport] || 'multi';
   window.krillionResetCamera = () => { cam = null; };
+  // true mientras haya una animación de jugada o efectos en curso (el layout inmersivo espera para redibujar)
+  window.krillionBusy = () => anim !== 0 || performance.now() < busyUntil;
 })();
 
     /*krillion-skins:fin*/
@@ -1252,6 +1556,279 @@
       }
     };
 
+    /*krillion-layout:inicio*/
+/* ISAC-Krillion · pantalla inmersiva (2026-11-28). krillion_refresh.py incrusta este archivo dentro del <script>
+   principal de krillion_score.html, entre los marcadores krillion-layout, justo antes de init().
+   Mientras corre el drive (fases 'play' y 'result') todo cabe en UNA pantalla, como en el Krillion original:
+     barra compacta (puntos, balón, strikes, tiempo) / pregunta / escena (cancha) / dock fijo abajo (reloj + respuesta).
+   - Alto = visualViewport (lo que se ve encima del teclado del celular) con respaldo en 100dvh.
+   - El input es PERSISTENTE: nunca se vuelve a crear, así el teclado del celular no se cierra entre jugadas.
+   - Al acertar, la siguiente pregunta sale sola en ADV_MS y puedes escribir mientras la animación sigue.
+     El reloj de cada jugada sigue siendo de 30 s desde que aparece su pregunta; reglas y puntaje no cambian.
+   - La cancha no se redibuja mientras hay animación (krillionBusy, de krillion_skins.js): espera a que termine.
+   Intro y resumen final se quedan con el diseño de página normal (con scroll), porque ahí no corre reloj. */
+(function () {
+  const ADV_MS = 1000;
+  const RING = 2 * Math.PI * 19;
+  const css = `
+    .k-bar, .k-prompt, .k-dock { display: none; }
+    body.kr-imm { overflow: hidden; overscroll-behavior: none; }
+    body.kr-imm .wrapper { position: fixed; left: 0; right: 0; top: var(--kvt, 0px); height: var(--kvh, 100dvh); max-width: 960px; margin: 0 auto;
+      padding: max(6px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)); display: grid; gap: 6px;
+      grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "bar" "prompt" "scene" "dock"; }
+    body.kr-imm .top-nav, body.kr-imm .game-header, body.kr-imm .archive-banner, body.kr-imm #legend, body.kr-imm .play-area > div:not(.field-col) { display: none !important; }
+    body.kr-imm .k-bar { display: flex; grid-area: bar; }
+    body.kr-imm .k-prompt { display: block; grid-area: prompt; }
+    body.kr-imm .k-dock { display: block; grid-area: dock; }
+    body.kr-imm .play-area { grid-area: scene; display: block; min-height: 0; }
+    body.kr-imm .field-col { max-width: none; height: 100%; display: flex; flex-direction: column; position: static; }
+    body.kr-imm .field-card { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden; position: relative; }
+    body.kr-imm #field-svg { width: 100%; height: 100%; aspect-ratio: auto !important; border-radius: 14px; }
+    body.kr-imm .field-info { font-size: 0.7rem; margin: 3px 4px 0; min-height: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+    body.kr-imm .toast-bar { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); top: 10px; margin: 0; min-height: 0; pointer-events: none; width: max-content; max-width: 94%; }
+    body.kr-imm .toast-msg { font-size: 0.92rem; padding: 0.55rem 1.1rem; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35); animation: kPop 0.32s cubic-bezier(.2, 1.4, .4, 1); }
+    @keyframes kPop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+    .k-bar { align-items: center; gap: 6px; }
+    .k-back { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; background: var(--green-light); border: 1px solid var(--green-border); color: var(--green-dark); font-weight: 800; text-decoration: none; font-size: 1.1rem; }
+    .k-stat { flex: 1; min-width: 0; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 2px 6px; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+    .k-stat small { font-size: 0.56rem; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .k-stat b { font-family: 'Darker Grotesque', sans-serif; font-size: 1.2rem; color: var(--green-dark); white-space: nowrap; }
+    .k-stat.pop b { animation: kNum 0.5s ease; display: inline-block; }
+    @keyframes kNum { 40% { transform: scale(1.35); color: var(--green-main); } }
+    .k-prompt { background: var(--bg-card); border: 1px solid var(--border-subtle); border-left: 5px solid var(--green-dark); border-radius: 12px; padding: 6px 10px; }
+    .k-prompt .round-tag { font-size: 0.62rem; }
+    .k-q { font-weight: 800; font-size: clamp(0.92rem, 3.9vw, 1.15rem); line-height: 1.25; color: var(--text-main); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .k-prompt.new { animation: kIn 0.35s ease; }
+    .k-prompt.wait { opacity: 0.55; }
+    @keyframes kIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+    .k-dock { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 8px; box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08); margin: 0; }
+    .k-dock-row { display: flex; gap: 8px; align-items: center; }
+    .k-ring { position: relative; width: 46px; height: 46px; flex: none; }
+    .k-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+    .k-ring-bg { fill: none; stroke: #e2e8f0; stroke-width: 5; }
+    .k-ring-fg { fill: none; stroke: var(--green-main); stroke-width: 5; stroke-linecap: round; stroke-dasharray: ${RING.toFixed(2)}; transition: stroke-dashoffset 0.2s linear, stroke 0.3s; }
+    .k-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Darker Grotesque', sans-serif; font-weight: 800; font-size: 1.3rem; color: var(--green-dark); }
+    .k-dock.low .k-ring-fg { stroke: #dc2626; }
+    .k-dock.low .k-ring span { color: #dc2626; animation: kBeat 1s ease infinite; }
+    @keyframes kBeat { 50% { transform: scale(1.18); } }
+    .k-dock .answer-input { min-width: 0; flex: 1; padding: 0.7rem 0.8rem; font-size: 16px; }
+    .k-dock .btn-primary { padding: 0.75rem 1rem; flex: none; }
+    .k-dock.wait .btn-primary { background: var(--green-main); }
+    .k-dock .tries { margin-top: 5px; font-size: 0.72rem; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+    .k-dock .wrong-list { overflow: hidden; text-overflow: ellipsis; }
+    .k-niche { display: block; margin-top: 0.25rem; font-size: 0.76rem; color: var(--text-muted); }
+    @media (min-width: 780px) {
+      body.kr-imm .wrapper { max-width: 1160px; padding: 14px 20px; column-gap: 20px; row-gap: 10px;
+        grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); grid-template-rows: auto 1fr auto auto 1fr;
+        grid-template-areas: "bar bar" "scene ." "scene prompt" "scene dock" "scene ."; }
+      body.kr-imm .k-prompt { padding: 14px 16px; }
+      body.kr-imm .k-q { font-size: 1.3rem; -webkit-line-clamp: 6; }
+      body.kr-imm .k-bar { max-width: 760px; }
+      .k-dock { padding: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .k-prompt.new, body.kr-imm .toast-msg, .k-stat.pop b, .k-dock.low .k-ring span { animation: none; } }
+  `;
+  const style = document.createElement('style');
+  style.id = 'k-imm-css';
+  style.textContent = css;
+  document.head.appendChild(style);
+
+  // ---------- estructura: barra, pregunta y dock (se crean una sola vez) ----------
+  const wrap = document.querySelector('.wrapper'), area = document.querySelector('.play-area');
+  if (!wrap || !area) return;
+  const mk = h => { const t = document.createElement('div'); t.innerHTML = h.trim(); return t.firstChild; };
+  const bar = mk(`<div class="k-bar" id="k-bar">
+      <a class="k-back" href="../" aria-label="Volver al hub ISAC Games">←<\/a>
+      <span class="k-stat" id="k-s-score"><small>PUNTOS<\/small><b id="k-score">0<\/b><\/span>
+      <span class="k-stat" id="k-s-yard"><small id="k-yard-l">BALÓN<\/small><b id="k-yard">-<\/b><\/span>
+      <span class="k-stat"><small id="k-str-l">STRIKES<\/small><b id="k-str">0/3<\/b><\/span>
+      <span class="k-stat"><small>TIEMPO<\/small><b id="k-time">00:00<\/b><\/span>
+    <\/div>`);
+  const prompt = mk(`<div class="k-prompt" id="k-prompt"><span class="round-tag" id="k-round"><\/span><div class="k-q" id="k-q" aria-live="polite"><\/div><\/div>`);
+  const dock = mk(`<form class="k-dock" id="k-dock" autocomplete="off" onsubmit="return false">
+      <div class="k-dock-row">
+        <div class="k-ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="k-ring-bg"/><circle id="k-ring-fg" cx="22" cy="22" r="19" class="k-ring-fg"/><\/svg><span id="timer-num">30<\/span><\/div>
+        <input id="answer-input" class="answer-input" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tu respuesta más nicho..." maxlength="60" aria-label="Tu respuesta" />
+        <button type="button" class="btn-primary" id="btn-answer">Jugar<\/button>
+      <\/div>
+      <div class="tries" id="k-tries"><\/div>
+    <\/form>`);
+  wrap.insertBefore(bar, wrap.firstChild);
+  area.parentNode.insertBefore(prompt, area);
+  area.parentNode.insertBefore(dock, area.nextSibling);
+  const svgEl = document.getElementById('field-svg');
+  if (svgEl) svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const inp = document.getElementById('answer-input'), btn = document.getElementById('btn-answer');
+
+  const act = () => {
+    if (st.phase === 'play') submitAnswer();
+    else if (st.phase === 'result' && !advT) nextPlay();
+  };
+  btn.addEventListener('pointerdown', e => e.preventDefault());   // no le quita el foco al input: el teclado no se cierra
+  btn.addEventListener('click', act);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); act(); } });
+
+  // ---------- alto real visible (teclado del celular) ----------
+  const root = document.documentElement, vv = window.visualViewport;
+  let refitT = 0;
+  function fit() {
+    const h = vv ? vv.height : window.innerHeight, t = vv ? vv.offsetTop : 0;
+    root.style.setProperty('--kvh', `${Math.round(h)}px`);
+    root.style.setProperty('--kvt', `${Math.round(t)}px`);
+    if (document.body.classList.contains('kr-imm')) {
+      clearTimeout(refitT);
+      refitT = setTimeout(() => { if (st && SK) renderField(); }, 160);
+    }
+  }
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  fit();
+
+  // ---------- modo inmersivo ----------
+  let exitT = 0;
+  const toastBar = document.getElementById('toast-bar');
+  function enter() {
+    clearInterval(exitT); exitT = 0;
+    if (document.body.classList.contains('kr-imm')) return;
+    document.body.classList.add('kr-imm');
+    const card = document.querySelector('.field-card');
+    if (card) card.appendChild(toastBar);            // el aviso de cada jugada sale encima de la cancha
+    window.scrollTo(0, 0);
+    fit();
+  }
+  function exitWhenIdle() {
+    if (exitT) return;
+    exitT = setInterval(() => {
+      if (window.krillionBusy && window.krillionBusy()) return;
+      clearInterval(exitT); exitT = 0;
+      setTimeout(() => {
+        if (st.phase === 'play' || st.phase === 'result') return;
+        document.body.classList.remove('kr-imm');
+        prompt.parentNode.insertBefore(toastBar, prompt);
+        if (document.activeElement === inp) inp.blur();
+        renderField();
+        const card = document.getElementById('summary-card');
+        if (card && !card.classList.contains('hidden')) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 700);
+    }, 150);
+  }
+
+  // ---------- envolturas de las funciones del juego (el motor y el puntaje no cambian) ----------
+  const _renderAll = renderAll;
+  renderAll = function () {
+    const imm = st.phase === 'play' || st.phase === 'result';
+    if (imm) enter();
+    _renderAll();
+    if (!imm && document.body.classList.contains('kr-imm')) exitWhenIdle();
+  };
+
+  // la cancha espera a que termine la animación en curso, salvo que haya una jugada nueva que animar
+  const _renderField = renderField;
+  let pendT = 0;
+  renderField = function () {
+    const busy = window.krillionBusy && window.krillionBusy(), fresh = st && st.plays.length - 1 > lastDrawn;
+    if (busy && !fresh) {
+      if (!pendT) pendT = setInterval(() => { if (!window.krillionBusy()) { clearInterval(pendT); pendT = 0; _renderField(); } }, 120);
+      return;
+    }
+    if (pendT) { clearInterval(pendT); pendT = 0; }
+    _renderField();
+  };
+
+  let lastScore = null;
+  const _renderHud = renderHud;
+  renderHud = function () {
+    _renderHud();
+    const g = id => document.getElementById(id).textContent;
+    const sc = g('hud-score');
+    document.getElementById('k-score').textContent = sc;
+    document.getElementById('k-yard-l').textContent = SK.hudLabel;
+    document.getElementById('k-yard').textContent = g('hud-yard');
+    document.getElementById('k-str-l').textContent = SK.strikeLabel || 'STRIKES';
+    document.getElementById('k-str').textContent = g('hud-strikes').replace(/\s/g, '');
+    document.getElementById('k-time').textContent = g('hud-time');
+    if (lastScore !== null && sc !== lastScore) {
+      const box = document.getElementById('k-s-score');
+      box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+    }
+    lastScore = sc;
+  };
+
+  let shownKey = '', shownRound = -1;
+  const _renderStage = renderStage;
+  renderStage = function () {
+    if (st.phase !== 'play' && st.phase !== 'result') {
+      _renderStage();
+      if (document.body.classList.contains('kr-imm')) {   // fin del drive: el dock avisa mientras termina la animación
+        inp.value = ''; shownKey = '';
+        prompt.classList.add('wait'); dock.classList.add('wait');
+        inp.placeholder = 'Fin del drive'; btn.textContent = '…';
+        document.getElementById('k-tries').innerHTML = `<span>${isWon() ? '¡Terminaste! Ahora viene tu resultado…' : 'Se acabó el reto. Ahora viene tu resultado…'}<\/span>`;
+        renderTimer();
+      }
+      return;
+    }
+    document.getElementById('stage').innerHTML = '';
+    const r = puzzle.rounds[st.round], wait = st.phase === 'result';
+    const key = `${puzzle.date}|${st.round}|${st.tries}|${st.phase}`;
+    if (key !== shownKey) { inp.value = ''; shownKey = key; }
+    if (st.round !== shownRound || !wait) {
+      document.getElementById('k-round').textContent = `JUGADA ${st.round + 1} DE ${ROUNDS}`;
+      document.getElementById('k-q').textContent = r.prompt;
+    }
+    if (st.round !== shownRound && !wait) { prompt.classList.remove('new'); void prompt.offsetWidth; prompt.classList.add('new'); shownRound = st.round; }
+    prompt.classList.toggle('wait', wait);
+    dock.classList.toggle('wait', wait);
+    inp.placeholder = wait ? 'Siguiente jugada…' : 'Tu respuesta más nicho...';
+    btn.textContent = wait ? (advT ? '…' : 'Siguiente ▶') : 'Jugar';
+    const dots = Array.from({ length: TRIES }, (_, i) => `<span class="life-dot${i < TRIES - st.tries ? ' lost' : ''}"><\/span>`).join('');
+    document.getElementById('k-tries').innerHTML = wait
+      ? `<span>Mira la jugada… ${advT ? 'la siguiente pregunta sale sola.' : 'toca «Siguiente» cuando estés listo.'}<\/span>`
+      : `Intentos: ${dots} ${st.wrong.length ? `<span class="wrong-list">· No cuentan: ${st.wrong.map(esc).join(', ')}<\/span>` : ''}`;
+    renderTimer();
+  };
+
+  renderTimer = function () {
+    const num = document.getElementById('timer-num'), ring = document.getElementById('k-ring-fg');
+    if (!num || !ring) return;
+    const ms = st.phase === 'play' ? Math.max(0, st.deadline - Date.now()) : 0;
+    num.textContent = st.phase === 'play' ? Math.ceil(ms / 1000) : '✓';
+    ring.style.strokeDashoffset = (RING * (1 - ms / (ROUND_SECONDS * 1000))).toFixed(2);
+    dock.classList.toggle('low', st.phase === 'play' && ms <= 10000);
+  };
+
+  // al resolver una jugada, la siguiente sale sola (salvo al recargar la página: ahí espera el botón)
+  let advT = 0, booting = false;
+  const _pushPlay = pushPlay;
+  pushPlay = function (play) {
+    _pushPlay(play);
+    if (st.phase === 'result' && !booting) {
+      clearTimeout(advT);
+      advT = setTimeout(() => { advT = 0; if (st.phase === 'result') nextPlay(); else renderStage(); }, ADV_MS);
+    }
+  };
+  const _loadDay = loadDay;
+  loadDay = async function (d) {
+    clearTimeout(advT); advT = 0; booting = true; shownRound = -1; shownKey = '';
+    try { await _loadDay(d); } finally { booting = false; }
+  };
+
+  // en el resumen, cada jugada muestra las bombas posibles (antes salían en la tarjeta entre jugadas)
+  const _renderSummary = renderSummary;
+  renderSummary = function () {
+    _renderSummary();
+    if (!isDone()) return;
+    document.querySelectorAll('#summary-card .recap-list li').forEach((li, i) => {
+      const p = st.plays[i];
+      if (!p || li.querySelector('.k-niche')) return;
+      const r = puzzle.rounds[p.round], niche = nicheExamples(r, p.answer);
+      if (niche.length) li.insertAdjacentHTML('beforeend', `<span class="k-niche">Bombas posibles (tier 5): ${niche.map(esc).join(', ')}. Fuente: ${esc(r.source)}.<\/span>`);
+    });
+  };
+})();
+
+    /*krillion-layout:fin*/
     init();
   </script>
 </body>
