@@ -279,5 +279,53 @@
   })();
   /*isac-track:fin*/
 
+  /*isac-movil:inicio*/
+  /* Ajustes para celular (<= 600 px) comunes a los 8 juegos, sin tocar su HTML: botones y selector de archivo de
+     al menos 44 px (tamaño mínimo cómodo para el dedo), letra de 16 px en selects/inputs (iPhone no hace zoom),
+     tablero de ISACtrivia sin desbordarse, títulos gigantes reducidos y el input visible sobre el teclado. */
+  (function movil() {
+    try {
+      if (document.getElementById('isac-movil-css')) return;
+      var css = '@media (max-width: 600px) {' +
+        'html, body { overflow-x: clip; }' +
+        '.back-link, .isac-home { min-height: 44px; display: inline-flex !important; align-items: center; }' +
+        'select { font-size: 16px !important; min-height: 44px; }' +
+        'input[type=text], input[type=search], input:not([type]), textarea { font-size: 16px !important; }' +
+        '.title-row, .game-header > div { min-width: 0; }' +
+        'button.chip, .btn-sec, .btn-hint { min-height: 44px; }' +
+        (paginaActual() === 'isactrivia' ?   // tablero de 3 categorías que se salía de la pantalla
+          '.board-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .5rem !important; }' +
+          '.category-col { min-width: 0; gap: .5rem !important; }' +
+          '.category-header { font-size: .68rem !important; padding: .6rem .3rem !important; letter-spacing: .02em !important; overflow-wrap: anywhere; }' +
+          '.clue-cell { font-size: 1.6rem !important; padding: 1rem .3rem !important; }' : '') +
+        '}';
+      var st = document.createElement('style');
+      st.id = 'isac-movil-css';
+      st.textContent = css;
+      (document.head || document.documentElement).appendChild(st);
+      var esJuego = JUEGOS.indexOf(paginaActual()) >= 0;
+      function titulo() {
+        if (!esJuego || window.innerWidth > 600) return;
+        var h1 = document.querySelector('h1');
+        if (h1 && !h1.dataset.isacMovil && parseFloat(getComputedStyle(h1).fontSize) > 38) {
+          h1.dataset.isacMovil = '1';
+          h1.style.fontSize = 'min(9vw, 2.4rem)';
+          h1.style.overflowWrap = 'anywhere';
+        }
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', titulo); else titulo();
+      window.addEventListener('load', titulo);
+      /* el teclado del celular tapa el input: lo centra en lo visible (Krillion ya acomoda su pantalla solo) */
+      if (esJuego && paginaActual() !== 'krillion') {
+        document.addEventListener('focusin', function (ev) {
+          var t = ev.target;
+          if (window.innerWidth > 600 || !t || !/^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+          setTimeout(function () { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 350);
+        });
+      }
+    } catch (e) {}
+  })();
+  /*isac-movil:fin*/
+
   window.ISAC_PROGRESO = { hoy: hoy, jugadoHoy: jugadoHoy, rachaLocal: rachaLocal, ranking: ranking, revisar: revisar };
 })();
