@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ISAC GAMES · Rotación de la semana</title>
+<meta name="description" content="Qué deporte le toca a cada juego de ISAC GAMES mañana y durante la semana.">
+<meta name="theme-color" content="#00593f">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --green: #00593f; --green-soft: #e6f2ee; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569; --border: #e2e8f0; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Sora', system-ui, -apple-system, sans-serif; line-height: 1.45; }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
+  a.back { display: inline-flex; align-items: center; min-height: 44px; font-size: .85rem; font-weight: 700; color: var(--green); text-decoration: none; background: var(--green-soft); padding: 0 .9rem; border-radius: 999px; }
+  h1 { color: var(--green); font-size: 1.6rem; margin: 14px 0 4px; line-height: 1.15; }
+  .lead { color: var(--muted); font-size: .9rem; margin: 0 0 18px; }
+  .days { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .day { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+  .day.hoy { border-color: #cbd5e1; background: #f1f5f9; }
+  .day.manana { border: 2px solid var(--green); box-shadow: 0 6px 18px rgba(0,89,63,.10); }
+  .day-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .day-head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+  .badge { font-size: .7rem; font-weight: 800; border-radius: 999px; padding: 2px 9px; background: var(--green); color: #fff; }
+  .day.hoy .badge { background: #94a3b8; }
+  .mix { margin-left: auto; font-size: .72rem; color: var(--muted); }
+  .sec { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--border); }
+  .sec:first-of-type { border-top: 0; }
+  .sec-name { width: 7.2em; flex-shrink: 0; font-size: .8rem; font-weight: 800; color: var(--green); padding-top: 3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: .8rem; font-weight: 600; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
+  .chip.est { border-style: dashed; color: var(--muted); }
+  .none { font-size: .8rem; color: #94a3b8; padding-top: 3px; }
+  .note { font-size: .78rem; color: var(--muted); margin-top: 16px; }
+  @media (min-width: 720px) { .days { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 2rem; } }
+  @media (min-width: 1000px) { .days { grid-template-columns: repeat(3, 1fr); } }
+</style>
+<script src="isac-juegos.js"></script>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Hub ISAC Games</a>
+  <h1>📅 Rotación de la semana</h1>
+  <p class="lead" id="meta">Qué deporte le toca a cada juego mañana y los próximos días. Solo informativo: cada reto se abre a las 12:00 a. m. (hora CDMX) de su día.</p>
+  <section class="days" id="days" aria-label="Rotación por día"></section>
+  <p class="note">Los retos con borde punteado son estimados (todavía no se genera su contenido) y pueden cambiar. ISACBOT Adivina siempre aparece en Multideporte para no dar pistas del jugador del día.</p>
+</main>
+<script>
+(function () {
+  const J = window.ISAC_JUEGOS;
+  const box = document.getElementById('days');
+  const DIAS = 7;   // hoy (referencia) + los 7 días siguientes
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
+  function masDias(fecha, n) {
+    const d = new Date(Date.parse(fecha + 'T12:00:00Z') + n * 86400000);
+    return d.toISOString().slice(0, 10);
+  }
+  function etiqueta(fecha) {
+    const t = new Date(fecha + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'short' });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function pintar(st) {
+    box.innerHTML = '';
+    for (let k = 0; k <= DIAS; k++) {
+      const fecha = masDias(hoy, k);
+      const r = J.deportesDelDia(st, fecha);
+      const d = el('article', 'day' + (k === 0 ? ' hoy' : k === 1 ? ' manana' : ''));
+      d.dataset.fecha = fecha;
+      const h = el('div', 'day-head');
+      h.appendChild(el('h2', '', etiqueta(fecha)));
+      if (k === 0) h.appendChild(el('span', 'badge', 'Hoy'));
+      if (k === 1) h.appendChild(el('span', 'badge', 'Mañana'));
+      const cuenta = {};
+      J.GAMES.filter(g => g.estado === 'activo').forEach(g => {
+        const s = J.seccionDe(g, r.deportes[g.id]);
+        (cuenta[s] = cuenta[s] || []).push(g);
+      });
+      const mix = J.SECCIONES.filter(s => s.id !== 'multi' && cuenta[s.id]).map(s => s.emoji + ' ' + cuenta[s.id].length).join(' · ');
+      if (mix) h.appendChild(el('span', 'mix', mix));
+      d.appendChild(h);
+      J.SECCIONES.forEach(sec => {
+        const row = el('div', 'sec');
+        row.appendChild(el('span', 'sec-name', sec.emoji + ' ' + sec.nombre));
+        const chips = el('div', 'chips');
+        const lista = cuenta[sec.id] || [];
+        if (!lista.length) chips.appendChild(el('span', 'none', '—'));
+        lista.forEach(g => {
+          const est = r.estimado.indexOf(g.id) >= 0 && !g.seccion;
+          const c = el('span', 'chip' + (est ? ' est' : ''), g.emoji + ' ' + g.nombre);
+          if (est) c.title = 'Estimado: todavía no se genera este reto';
+          chips.appendChild(c);
+        });
+        row.appendChild(chips);
+        d.appendChild(row);
+      });
+      box.appendChild(d);
+    }
+  }
+  pintar(null);
+  fetch('estado/status.json', { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(st => pintar(st))
+    .catch(() => { document.getElementById('meta').textContent += ' (Sin conexión con el estado del contenido: se muestra la rotación base estimada.)'; });
+})();
+</script>
+</body>
+</html>
