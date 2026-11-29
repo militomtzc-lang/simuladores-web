@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ISAC GAMES · Analítica</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --green: #00593f; --green-soft: #e6f2ee; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569; --border: #e2e8f0; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Sora', system-ui, -apple-system, sans-serif; line-height: 1.45; }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
+  a.back { display: inline-flex; align-items: center; min-height: 44px; font-size: .85rem; font-weight: 700; color: var(--green); text-decoration: none; background: var(--green-soft); padding: 0 .9rem; border-radius: 999px; }
+  h1 { color: var(--green); font-size: 1.6rem; margin: 14px 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--green); }
+  p.lead { color: var(--muted); font-size: .88rem; margin: 0 0 16px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input, select, button { font: inherit; font-size: 16px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); padding: 0 12px; background: #fff; color: var(--text); }
+  input[type=password] { flex: 1; min-width: 200px; }
+  button { background: var(--green); color: #fff; border: 0; font-weight: 700; padding: 0 18px; cursor: pointer; }
+  label.rec { font-size: .8rem; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+  label.rec input { min-height: 0; }
+  .msg { font-size: .85rem; color: var(--muted); margin-top: 8px; }
+  .msg.err { color: #991b1b; font-weight: 700; }
+  .kpis { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); margin-bottom: 16px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+  .kpi b { display: block; font-size: 1.6rem; font-weight: 800; color: var(--green); font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: .75rem; color: var(--muted); }
+  .bars { display: grid; gap: 4px; }
+  .bar { display: grid; grid-template-columns: 6.5em 1fr 3.2em; gap: 8px; align-items: center; font-size: .8rem; }
+  .bar .track { background: #f1f5f9; border-radius: 6px; height: 14px; overflow: hidden; }
+  .bar .fill { background: var(--green); height: 100%; border-radius: 6px; min-width: 2px; }
+  .bar .fill.alt { background: #86c5ae; }
+  .bar .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .tbl { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  th { text-align: left; color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; background: #f1f5f9; }
+  td { padding: 7px 8px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  td.n, th.n { text-align: right; }
+  .legend { font-size: .72rem; color: var(--muted); margin-top: 6px; }
+  .note { font-size: .75rem; color: var(--muted); }
+  #out[hidden] { display: none; }
+  @media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, 1fr); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } h1 { font-size: 2rem; } }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Hub ISAC Games</a>
+  <h1>📊 Analítica privada</h1>
+  <p class="lead">Datos anónimos de visitas y partidas (sin IP ni datos personales). Solo se ven con la clave del laboratorio.</p>
+
+  <section class="panel">
+    <form id="f" autocomplete="off">
+      <input type="password" id="clave" placeholder="Clave de analítica" aria-label="Clave de analítica" autocomplete="current-password">
+      <select id="dias" aria-label="Periodo">
+        <option value="7">7 días</option>
+        <option value="14" selected>14 días</option>
+        <option value="30">30 días</option>
+        <option value="90">90 días</option>
+      </select>
+      <button type="submit">Ver datos</button>
+      <label class="rec"><input type="checkbox" id="rec"> Recordar en este dispositivo</label>
+    </form>
+    <div class="msg" id="msg"></div>
+  </section>
+
+  <div id="out" hidden>
+    <section class="kpis" id="kpis"></section>
+    <section class="panel">
+      <h2>Visitantes únicos por día</h2>
+      <div class="bars" id="porDia"></div>
+      <p class="legend">Barra = visitantes únicos. Números: visitantes · jugadores (iniciaron o terminaron un reto).</p>
+    </section>
+    <div class="two">
+      <section class="panel">
+        <h2>Partidas por juego</h2>
+        <div class="tbl"><table id="porJuego"></table></div>
+        <p class="legend">Inicio = abrió un reto y el juego guardó su partida (incluye archivo). Fin = terminó el reto del día (gane o pierda).</p>
+      </section>
+      <section class="panel">
+        <h2>Distribución por deporte</h2>
+        <div class="bars" id="porDeporte"></div>
+        <p class="legend">% de retos terminados por deporte (para ajustar la rotación).</p>
+      </section>
+    </div>
+    <section class="panel">
+      <h2>Retos terminados: juego × deporte</h2>
+      <div class="tbl"><table id="matriz"></table></div>
+    </section>
+    <div class="two">
+      <section class="panel">
+        <h2>Top jugadores (por apodo)</h2>
+        <div class="tbl"><table id="top"></table></div>
+      </section>
+      <section class="panel">
+        <h2>Scores guardados en rankings</h2>
+        <div class="tbl"><table id="scores"></table></div>
+        <p class="legend">De la tabla game_scores (existe desde antes de la analítica), por fecha del reto en el periodo.</p>
+      </section>
+    </div>
+    <p class="note" id="meta"></p>
+  </div>
+</main>
+<script>
+(function () {
+  var SB_URL = 'https://jssdaxtpmonhilbyugsw.supabase.co';
+  var SB_KEY = 'sb_publishable_jqW3J8NzJH7rEGRht4L49Q_V9oTDcRo';
+  var CK = 'isac_analitica_clave';
+  var NOMBRES = { 'franchise-guesser': 'Franchise Guesser', isactrivia: 'ISACtrivia', strands: 'StatStrands', connections: 'ISAC-Connections',
+    'missing-xi': 'Missing XI', krillion: 'ISAC-Krillion', adivina: 'ISACBOT Adivina', grid: 'ISAC-Grid',
+    jeopardy: 'ISACtrivia', weddle: 'Franchise Guesser', missing_xi: 'Missing XI' };
+  var DEP = { mlb: '⚾ MLB', nfl: '🏈 NFL', fut: '⚽ Fútbol', nba: '🏀 NBA', multi: '🌐 Multi', f1: '🏎️ F1', tenis: '🎾 Tenis', 'sin dato': '¿? Sin dato' };
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function fmt(n) { return n == null ? '—' : Number(n).toLocaleString('es-MX'); }
+  function getSaved() { try { return sessionStorage.getItem(CK) || localStorage.getItem(CK) || ''; } catch (e) { return ''; } }
+  function save(c, rec) {
+    try { sessionStorage.setItem(CK, c); if (rec) localStorage.setItem(CK, c); else localStorage.removeItem(CK); } catch (e) {}
+  }
+  function forget() { try { sessionStorage.removeItem(CK); localStorage.removeItem(CK); } catch (e) {} }
+
+  function tabla(t, cols, rows) {
+    t.innerHTML = '';
+    var tr = el('tr');
+    cols.forEach(function (c) { tr.appendChild(el('th', c.n ? 'n' : '', c.t)); });
+    var th = el('thead'); th.appendChild(tr); t.appendChild(th);
+    var tb = el('tbody');
+    if (!rows.length) { var r0 = el('tr'); var td = el('td', '', 'Sin datos todavía.'); td.colSpan = cols.length; r0.appendChild(td); tb.appendChild(r0); }
+    rows.forEach(function (r) {
+      var row = el('tr');
+      cols.forEach(function (c) { row.appendChild(el('td', c.n ? 'n' : '', c.f(r))); });
+      tb.appendChild(row);
+    });
+    t.appendChild(tb);
+  }
+  function barras(box, rows, label, val, extra, max) {
+    box.innerHTML = '';
+    if (!rows.length) { box.appendChild(el('div', 'note', 'Sin datos todavía.')); return; }
+    max = max || Math.max.apply(null, rows.map(val).concat([1]));
+    rows.forEach(function (r) {
+      var b = el('div', 'bar');
+      b.appendChild(el('span', '', label(r)));
+      var tr = el('div', 'track'), f = el('div', 'fill');
+      f.style.width = (100 * val(r) / max) + '%';
+      tr.appendChild(f); b.appendChild(tr);
+      b.appendChild(el('span', 'v', extra ? extra(r) : fmt(val(r))));
+      box.appendChild(b);
+    });
+  }
+
+  function pintar(d) {
+    var t = d.totales || {};
+    var k = $('kpis'); k.innerHTML = '';
+    [['visitantes', 'Visitantes únicos'], ['jugadores', 'Jugadores'], ['fines', 'Retos de hoy terminados'], ['visitas', 'Visitas'],
+     ['inicios', 'Partidas iniciadas'], ['con_nick', 'Con apodo'], ['pct_movil', '% en celular']].forEach(function (x) {
+      var c = el('div', 'kpi'); c.appendChild(el('b', '', x[0] === 'pct_movil' ? (t[x[0]] == null ? '—' : t[x[0]] + '%') : fmt(t[x[0]])));
+      c.appendChild(el('span', '', x[1])); k.appendChild(c);
+    });
+    var dias = (d.por_dia || []).slice().reverse();
+    barras($('porDia'), dias, function (r) {
+      return new Date(r.dia + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+    }, function (r) { return r.visitantes; }, function (r) { return fmt(r.visitantes) + ' · ' + fmt(r.jugadores); });
+    $('porDia').querySelectorAll('.bar').forEach(function (b) { b.style.gridTemplateColumns = '6.5em 1fr 4.6em'; });
+    tabla($('porJuego'), [
+      { t: 'Juego', f: function (r) { return NOMBRES[r.page] || r.page; } },
+      { t: 'Visitas', n: 1, f: function (r) { return fmt(r.visitas); } },
+      { t: 'Inicios', n: 1, f: function (r) { return fmt(r.inicios); } },
+      { t: 'Fines', n: 1, f: function (r) { return fmt(r.fines); } },
+      { t: 'Jugadores', n: 1, f: function (r) { return fmt(r.jugadores); } },
+      { t: 'Pts prom.', n: 1, f: function (r) { return fmt(r.pts_prom); } }
+    ], d.por_juego || []);
+    barras($('porDeporte'), d.por_deporte || [], function (r) { return DEP[r.sport] || r.sport; },
+      function (r) { return r.pct || 0; }, function (r) { return (r.pct == null ? 0 : r.pct) + '%'; }, 100);
+    var jd = d.juego_deporte || [], juegos = {}, deps = {};
+    jd.forEach(function (x) { (juegos[x.page] = juegos[x.page] || {})[x.sport] = x.fines; deps[x.sport] = 1; });
+    var dl = Object.keys(deps).sort();
+    tabla($('matriz'), [{ t: 'Juego', f: function (r) { return NOMBRES[r] || r; } }].concat(dl.map(function (s) {
+      return { t: DEP[s] || s, n: 1, f: function (r) { return fmt(juegos[r][s] || 0); } };
+    })), Object.keys(juegos).sort());
+    tabla($('top'), [
+      { t: '#', f: function (r) { return String((d.top_jugadores || []).indexOf(r) + 1); } },
+      { t: 'Apodo', f: function (r) { return r.nickname; } },
+      { t: 'Retos', n: 1, f: function (r) { return fmt(r.retos); } },
+      { t: 'Días', n: 1, f: function (r) { return fmt(r.dias); } },
+      { t: 'Juegos', n: 1, f: function (r) { return fmt(r.juegos); } },
+      { t: 'Pts', n: 1, f: function (r) { return fmt(r.pts); } }
+    ], d.top_jugadores || []);
+    tabla($('scores'), [
+      { t: 'Juego', f: function (r) { return NOMBRES[r.game_id] || r.game_id; } },
+      { t: 'Partidas', n: 1, f: function (r) { return fmt(r.partidas); } },
+      { t: 'Jugadores', n: 1, f: function (r) { return fmt(r.jugadores); } }
+    ], d.scores_guardados || []);
+    $('meta').textContent = 'Periodo: ' + d.desde + ' a ' + d.hoy + ' (hora CDMX). Consultado: ' + new Date().toLocaleString('es-MX', { timeZone: 'America/Mexico_City' }) + '.';
+    $('out').hidden = false;
+  }
+
+  function cargar(clave, dias) {
+    $('msg').className = 'msg'; $('msg').textContent = 'Cargando…';
+    return fetch(SB_URL + '/rest/v1/rpc/isac_analitica', {
+      method: 'POST', cache: 'no-store',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_clave: clave, p_dias: dias })
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.status === 403 || (j && j.code === '28000')) { var e = new Error('clave'); e.clave = true; throw e; }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return j;
+      });
+    }).then(function (d) { $('msg').textContent = ''; pintar(d); return true; })
+      .catch(function (e) {
+        $('msg').className = 'msg err';
+        $('msg').textContent = e.clave ? 'Clave incorrecta.' : 'No se pudo cargar (' + e.message + '). Intenta de nuevo.';
+        if (e.clave) { forget(); $('out').hidden = true; }
+        return false;
+      });
+  }
+
+  $('f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var c = $('clave').value.trim() || getSaved();
+    if (!c) { $('msg').className = 'msg err'; $('msg').textContent = 'Escribe la clave.'; return; }
+    cargar(c, +$('dias').value).then(function (ok) { if (ok) { save(c, $('rec').checked); $('clave').value = ''; } });
+  });
+  $('dias').addEventListener('change', function () { var c = getSaved(); if (c) cargar(c, +$('dias').value); });
+  var c0 = getSaved();
+  try { $('rec').checked = !!localStorage.getItem(CK); } catch (e) {}
+  if (c0) cargar(c0, +$('dias').value);
+})();
+</script>
+</body>
+</html>
