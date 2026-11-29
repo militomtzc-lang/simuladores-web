@@ -9,6 +9,8 @@
    (días pasados) no cuenta. Si algo falla, nunca rompe el juego (todo va en try/catch). */
 (function () {
   if (window.ISAC_PROGRESO) return;
+  var ROOT = '';
+  try { ROOT = ((document.currentScript && document.currentScript.src) || '').replace(/isac-progreso\.js.*$/, ''); } catch (e) {}
   var SB_URL = 'https://jssdaxtpmonhilbyugsw.supabase.co';
   var SB_KEY = 'sb_publishable_jqW3J8NzJH7rEGRht4L49Q_V9oTDcRo';
   var KEY = 'isac_progreso_v1';
@@ -84,6 +86,7 @@
       escribir(p);
     }
     avisarRacha(r.juego);
+    try { trackJuego('fin', r.juego, r.fecha, r.pts); } catch (e) {}
   }
 
   var enviando = false;
@@ -106,7 +109,7 @@
   Storage.prototype.setItem = function (k, val) {
     var out = rawSet.apply(this, arguments);
     if (this === store && typeof k === 'string' && k.indexOf('isac_') === 0 && k !== KEY) {
-      setTimeout(function () { var r = detectar(k, String(val)); if (r) anotar(r); }, 0);
+      setTimeout(function () { try { trackGuardado(k); } catch (e) {} var r = detectar(k, String(val)); if (r) anotar(r); }, 0);
     }
     return out;
   };
@@ -187,6 +190,94 @@
     } catch (e) {}
   }
   setInterval(stickerDeporte, 1500);
+
+  /*isac-track:inicio*/
+  /* Analítica anónima (tabla site_events de Supabase; solo INSERT para anon, lectura solo con clave vía
+     isac_analitica). Se manda: id aleatorio del navegador (isac_device_id), apodo si ya lo diste en un ranking,
+     página/juego, deporte, tipo (visita | inicio | fin), fecha del reto, puntos y si es celular. Nada de IP,
+     correos ni datos personales. Respeta "Do Not Track"/GPC. Si Supabase falla, no pasa nada. */
+  var TRACK_KEY = 'isac_track_v1';
+  var JUEGOS = ['franchise-guesser', 'isactrivia', 'strands', 'connections', 'missing-xi', 'krillion', 'adivina', 'grid'];
+  function trackOff() {
+    try { return navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true; } catch (e) { return true; }
+  }
+  function paginaActual() {
+    var segs = location.pathname.split('/').filter(Boolean);
+    for (var i = segs.length - 1; i >= 0; i--) if (JUEGOS.indexOf(segs[i]) >= 0) return segs[i];
+    var f = segs.length ? segs[segs.length - 1] : '';
+    if (f === 'rotacion.html') return 'rotacion';
+    if (!f || f === 'index.html' || f === 'simuladores-web') return 'hub';
+    return null;   // analitica.html, estado.html y otras: no se registran
+  }
+  function esMovil() {
+    try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) || window.innerWidth < 768; } catch (e) { return null; }
+  }
+  function normDeporte(s) {
+    s = String(s || '').toLowerCase();
+    if (/^(f[uú]tbol|futbol|soccer|fut)$/.test(s)) return 'fut';
+    return ['mlb', 'nfl', 'nba', 'fut', 'multi', 'f1', 'tenis'].indexOf(s) >= 0 ? s : null;
+  }
+  var statusPromesa = null;
+  function deporteDe(juego, fecha) {
+    var local = null;
+    try { if (paginaActual() === juego) local = normDeporte(deporteDelReto()); } catch (e) {}
+    if (local) return Promise.resolve(local);
+    if (!statusPromesa) {
+      statusPromesa = fetch(ROOT + 'estado/status.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    }
+    return statusPromesa.then(function (st) {
+      var g = st && (st.games || []).filter(function (x) { return x.id === juego; })[0];
+      return g ? normDeporte((g.sports && g.sports[fecha]) || (st.today === fecha ? g.sport : null)) : null;
+    }).catch(function () { return null; });
+  }
+  function enviar(ev) {
+    if (trackOff()) return;
+    try {
+      ev.visitor_id = deviceId();
+      ev.nickname = (rawGet.call(store, 'isac_player_nickname') || '').slice(0, 40) || null;
+      ev.movil = esMovil();
+      fetch(SB_URL + '/rest/v1/site_events', {
+        method: 'POST', keepalive: true,
+        headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify(ev)
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function marcado(id) {
+    try {
+      var m = JSON.parse(rawGet.call(store, TRACK_KEY) || '{}') || {};
+      if (m[id]) return true;
+      m[id] = 1;
+      var ks = Object.keys(m);
+      while (ks.length > 400) delete m[ks.shift()];
+      rawSet.call(store, TRACK_KEY, JSON.stringify(m));
+    } catch (e) {}
+    return false;
+  }
+  /* inicio y fin se mandan una sola vez por juego y fecha de reto */
+  function trackJuego(tipo, juego, fecha, pts) {
+    if (trackOff() || !juego || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return;
+    if (marcado(tipo.charAt(0) + '|' + juego + '|' + fecha)) return;
+    deporteDe(juego, fecha).then(function (sport) {
+      enviar({ page: juego, sport: sport, tipo: tipo, fecha_reto: fecha, pts: tipo === 'fin' ? pts : null });
+    });
+  }
+  function trackGuardado(k) {
+    for (var i = 0; i < DET.length; i++) {
+      if (k.indexOf(DET[i][0]) === 0) { trackJuego('inicio', DET[i][1], k.slice(DET[i][0].length)); return; }
+    }
+  }
+  (function visita() {
+    try {
+      var pg = paginaActual();
+      if (!pg || trackOff()) return;
+      var sk = 'isac_visita_' + pg;
+      if (window.sessionStorage && sessionStorage.getItem(sk)) return;   // una visita por página y sesión
+      try { sessionStorage.setItem(sk, '1'); } catch (e) {}
+      enviar({ page: pg, sport: null, tipo: 'visita', fecha_reto: null, pts: null });
+    } catch (e) {}
+  })();
+  /*isac-track:fin*/
 
   window.ISAC_PROGRESO = { hoy: hoy, jugadoHoy: jugadoHoy, rachaLocal: rachaLocal, ranking: ranking, revisar: revisar };
 })();
