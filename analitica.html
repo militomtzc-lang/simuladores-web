@@ -44,6 +44,9 @@
   .legend { font-size: .72rem; color: var(--muted); margin-top: 6px; }
   .note { font-size: .75rem; color: var(--muted); }
   #out[hidden] { display: none; }
+  h2.sec { font-size: 1.25rem; margin: 26px 0 10px; }
+  button.mini { min-height: 36px; padding: 0 10px; font-size: .75rem; background: #e6f2ee; color: var(--green); }
+  td.correo { overflow-wrap: anywhere; }
   @media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, 1fr); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } h1 { font-size: 2rem; } }
 </style>
 </head>
@@ -51,7 +54,7 @@
 <main>
   <a class="back" href="./">← Hub ISAC Games</a>
   <h1>📊 Analítica privada</h1>
-  <p class="lead">Datos anónimos de visitas y partidas (sin IP ni datos personales). Solo se ven con la clave del laboratorio.</p>
+  <p class="lead">Visitas y partidas anónimas (sin IP) y, al final, las cuentas de jugadores registrados (correos ocultos). Solo se ve con la clave del laboratorio.</p>
 
   <section class="panel">
     <form id="f" autocomplete="off">
@@ -100,6 +103,33 @@
         <h2>Scores guardados en rankings</h2>
         <div class="tbl"><table id="scores"></table></div>
         <p class="legend">De la tabla game_scores (existe desde antes de la analítica), por fecha del reto en el periodo.</p>
+      </section>
+    </div>
+    <h2 class="sec">👤 Cuentas de jugadores</h2>
+    <p class="note" id="cMsg"></p>
+    <div id="cuentas" hidden>
+      <section class="kpis" id="cKpis"></section>
+      <section class="panel">
+        <h2>Registros y jugadores activos por día</h2>
+        <div class="tbl"><table id="cPorDia"></table></div>
+        <p class="legend">Registros = cuentas nuevas ese día. DAU (<i>daily active users</i>) = jugadores distintos que terminaron al menos un reto ese día (cuenta o dispositivo anónimo); “con cuenta” = de ellos, cuántos tenían cuenta. WAU = lo mismo en los 7 días que terminan ese día.</p>
+      </section>
+      <div class="two">
+        <section class="panel">
+          <h2>Retención por cohorte</h2>
+          <div class="tbl"><table id="cCohortes"></table></div>
+          <p class="legend">Cohorte = jugadores cuyo primer reto terminado fue ese día. D1 = % que volvió a jugar al día siguiente; D7 = % que jugó 7 días después. “—” = todavía no pasa ese tiempo.</p>
+        </section>
+        <section class="panel">
+          <h2>Dominio del correo</h2>
+          <div class="bars" id="cDominios"></div>
+          <p class="legend">Solo el dominio (lo que va después de la @); los correos no se muestran.</p>
+        </section>
+      </div>
+      <section class="panel">
+        <h2>Jugadores registrados</h2>
+        <div class="tbl"><table id="cJugadores"></table></div>
+        <p class="legend">Correo oculto por privacidad. “Ver” consulta el correo completo de ESE jugador (p. ej. para contactar a un ganador); úsalo solo para eso.</p>
       </section>
     </div>
     <p class="note" id="meta"></p>
@@ -194,8 +224,87 @@
       { t: 'Partidas', n: 1, f: function (r) { return fmt(r.partidas); } },
       { t: 'Jugadores', n: 1, f: function (r) { return fmt(r.jugadores); } }
     ], d.scores_guardados || []);
+    cargarCuentas();
     $('meta').textContent = 'Periodo: ' + d.desde + ' a ' + d.hoy + ' (hora CDMX). Consultado: ' + new Date().toLocaleString('es-MX', { timeZone: 'America/Mexico_City' }) + '.';
     $('out').hidden = false;
+  }
+
+  /* Cuentas (isac_analitica_cuentas, misma clave): registros, DAU/WAU, retención, dominios y lista de jugadores */
+  function rpcClave(fn, body) {
+    return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST', cache: 'no-store',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (!r.ok) throw new Error((j && j.message) || ('HTTP ' + r.status));
+        return j;
+      });
+    });
+  }
+  function pct(v) { return v == null ? '—' : v + '%'; }
+  function cargarCuentas() {
+    var c = getSaved() || $('clave').value.trim();
+    if (!c) return;
+    $('cMsg').textContent = 'Cargando cuentas…';
+    rpcClave('isac_analitica_cuentas', { p_clave: c, p_dias: +$('dias').value }).then(function (d) {
+      $('cMsg').textContent = '';
+      pintarCuentas(d, c);
+    }).catch(function (e) { $('cMsg').textContent = 'No se pudieron cargar las cuentas (' + e.message + ').'; $('cuentas').hidden = true; });
+  }
+  function pintarCuentas(d, clave) {
+    var t = d.totales || {}, k = $('cKpis'); k.innerHTML = '';
+    [[fmt(t.cuentas), 'Cuentas registradas'], [fmt(t.nuevas_periodo), 'Registros en el periodo'],
+     [fmt(t.registrados_activos) + ' / ' + fmt(t.jugadores_periodo), 'Jugadores con cuenta / total (periodo)'],
+     [t.visitantes_periodo ? (Math.round(1000 * (t.nuevas_periodo || 0) / t.visitantes_periodo) / 10) + '%' : '—', 'Conversión (registros / visitantes)'],
+     [fmt(t.dau_hoy), 'Activos hoy (DAU)'], [fmt(t.wau), 'Activos 7 días (WAU)'],
+     [pct(t.d1_pct), 'Retención D1 (periodo)'], [pct(t.d7_pct), 'Retención D7 (periodo)']].forEach(function (x) {
+      var c = el('div', 'kpi'); c.appendChild(el('b', '', x[0])); c.appendChild(el('span', '', x[1])); k.appendChild(c);
+    });
+    function fecha(s) { return new Date(s + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }); }
+    tabla($('cPorDia'), [
+      { t: 'Día', f: function (r) { return fecha(r.dia); } },
+      { t: 'Registros', n: 1, f: function (r) { return fmt(r.registros); } },
+      { t: 'Acumulado', n: 1, f: function (r) { return fmt(r.acumulado); } },
+      { t: 'DAU', n: 1, f: function (r) { return fmt(r.dau); } },
+      { t: 'Con cuenta', n: 1, f: function (r) { return fmt(r.dau_registrados); } },
+      { t: 'WAU', n: 1, f: function (r) { return fmt(r.wau); } }
+    ], (d.por_dia || []).slice().reverse());
+    tabla($('cCohortes'), [
+      { t: 'Primer día', f: function (r) { return fecha(r.dia); } },
+      { t: 'Nuevos', n: 1, f: function (r) { return fmt(r.nuevos); } },
+      { t: 'D1', n: 1, f: function (r) { return pct(r.d1); } },
+      { t: 'D7', n: 1, f: function (r) { return pct(r.d7); } }
+    ], (d.cohortes || []).slice().reverse());
+    barras($('cDominios'), d.dominios || [], function (r) { return r.dominio || '¿?'; }, function (r) { return r.n; });
+    $('cDominios').querySelectorAll('.bar').forEach(function (b) { b.style.gridTemplateColumns = 'minmax(6.5em, 10em) 1fr 3.2em'; });
+    var t2 = $('cJugadores'); t2.innerHTML = '';
+    var cols = [['Apodo'], ['Correo'], ['Registro'], ['Días activos', 1], ['Último día'], ['Scores', 1], ['Disp.', 1]];
+    var tr = el('tr'); cols.forEach(function (c) { tr.appendChild(el('th', c[1] ? 'n' : '', c[0])); });
+    var th = el('thead'); th.appendChild(tr); t2.appendChild(th);
+    var tb = el('tbody'), js = d.jugadores || [];
+    if (!js.length) { var r0 = el('tr'), td0 = el('td', '', 'Sin cuentas todavía.'); td0.colSpan = cols.length; r0.appendChild(td0); tb.appendChild(r0); }
+    js.forEach(function (r) {
+      var row = el('tr');
+      row.appendChild(el('td', '', r.nickname));
+      var tdc = el('td', 'correo'), sp = el('span', '', r.correo + ' '), b = el('button', 'mini', 'Ver');
+      b.type = 'button';
+      b.onclick = function () {
+        b.disabled = true;
+        rpcClave('isac_analitica_correo', { p_clave: clave, p_nickname: r.nickname })
+          .then(function (e) { sp.textContent = (e || '—') + ' '; b.remove(); })
+          .catch(function (e) { sp.textContent = 'Error: ' + e.message + ' '; b.disabled = false; });
+      };
+      tdc.appendChild(sp); tdc.appendChild(b); row.appendChild(tdc);
+      row.appendChild(el('td', '', r.registro || '—'));
+      row.appendChild(el('td', 'n', fmt(r.dias_activos)));
+      row.appendChild(el('td', '', r.ultimo || '—'));
+      row.appendChild(el('td', 'n', fmt(r.scores)));
+      row.appendChild(el('td', 'n', fmt(r.dispositivos)));
+      tb.appendChild(row);
+    });
+    t2.appendChild(tb);
+    $('cuentas').hidden = false;
   }
 
   function cargar(clave, dias) {
