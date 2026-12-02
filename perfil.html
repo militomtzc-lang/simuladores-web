@@ -99,8 +99,8 @@
     <h2>Revisa tu correo</h2>
     <p class="lead" id="tCodigo"></p>
     <form id="fCodigo" novalidate>
-      <label class="f" for="codigo">Código</label>
-      <input type="text" id="codigo" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••">
+      <label class="f" for="codigo">Código (o pega el enlace del correo)</label>
+      <input type="text" id="codigo" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="4000" placeholder="••••••">
       <div class="btns">
         <button type="submit" id="bEntrar">Entrar</button>
         <button type="button" class="sec" id="bReenviar">Reenviar</button>
@@ -108,7 +108,7 @@
       </div>
       <div class="msg" id="mCodigo" aria-live="polite"></div>
     </form>
-    <p class="nota">¿No llega? Revisa spam o promociones. El código vence en 1 hora. Si instalaste ISAC GAMES como app, escribe aquí el código en lugar de tocar el enlace.</p>
+    <p class="nota">¿No llega? Revisa spam o promociones. El código vence en 1 hora. Si instalaste ISAC GAMES como app, escribe aquí el código en lugar de tocar el enlace. Si el correo no trae código, mantén presionado el enlace, elige «Copiar enlace» y pégalo aquí.</p>
   </section>
 
   <!-- 3) completar registro (ya con sesión, sin cuenta) -->
@@ -255,13 +255,27 @@
       .catch(function (e) { msg('mCodigo', errAuth(e), 'err'); $('bReenviar').disabled = false; });
   });
   $('bOtro').addEventListener('click', function () { setPend(null); vista('vCorreo'); });
+  /* Enlace del correo de Supabase: .../auth/v1/verify?token=<token_hash>&type=magiclink|signup&redirect_to=...
+     Puede venir envuelto por el lector de correo (p. ej. google.com/url?q=...), por eso se decodifica varias veces. */
+  function enlaceDelCorreo(t) {
+    var s = t || '';
+    for (var i = 0; i < 3; i++) { try { var d = decodeURIComponent(s); if (d === s) break; s = d; } catch (e) { break; } }
+    if (!/\/auth\/v1\/verify/.test(s)) return null;
+    var tok = (s.match(/[?&]token=([^&#\s]+)/) || [])[1], type = (s.match(/[?&]type=([a-z_]+)/) || [])[1] || 'magiclink';
+    if (!tok || !/^[A-Za-z0-9_-]{6,}$/.test(tok)) return null;
+    if (['magiclink', 'signup', 'email', 'invite'].indexOf(type) < 0) type = 'magiclink';
+    return { token: tok, type: type };
+  }
   $('fCodigo').addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var p = pend(), code = $('codigo').value.replace(/\D/g, '');
-    if (!p) return vista('vCorreo');
-    if (code.length < 6) return msg('mCodigo', 'Escribe el código completo.', 'err');
+    var p = pend(), crudo = $('codigo').value.trim(), enlace = enlaceDelCorreo(crudo), code = crudo.replace(/\D/g, '');
+    if (!p && !enlace) return vista('vCorreo');
+    if (!enlace && /token=|https?:/i.test(crudo)) return msg('mCodigo', 'Ese enlace no es el del correo de ISAC GAMES. Cópialo otra vez.', 'err');
+    if (!enlace && code.length < 6) return msg('mCodigo', 'Escribe el código completo.', 'err');
     $('bEntrar').disabled = true; msg('mCodigo', 'Verificando…');
-    authFetch('verify', { type: 'email', email: p.email, token: code }).then(function (j) {
+    /* enlace pegado: se verifica su token (token_hash) igual que si se hubiera tocado; sirve sin SMTP propio */
+    var cuerpo = enlace ? { type: enlace.type, token_hash: enlace.token } : { type: 'email', email: p.email, token: code };
+    authFetch('verify', cuerpo).then(function (j) {
       guardarTokens(j, p);
       return despuesDeEntrar();
     }).catch(function (e) { msg('mCodigo', errAuth(e), 'err'); })
