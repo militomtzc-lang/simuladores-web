@@ -107,7 +107,9 @@
 
   /* 1) escuchar los guardados del juego */
   Storage.prototype.setItem = function (k, val) {
-    var out = rawSet.apply(this, arguments);
+    /* con cuenta, el apodo siempre es el de la cuenta (el servidor también lo fuerza) */
+    if (this === store && k === 'isac_player_nickname') { var nc = nickCuenta(); if (nc) val = nc; }
+    var out = rawSet.call(this, k, val);
     if (this === store && typeof k === 'string' && k.indexOf('isac_') === 0 && k !== KEY) {
       setTimeout(function () { try { trackGuardado(k); } catch (e) {} var r = detectar(k, String(val)); if (r) anotar(r); }, 0);
     }
@@ -328,5 +330,155 @@
   })();
   /*isac-movil:fin*/
 
-  window.ISAC_PROGRESO = { hoy: hoy, jugadoHoy: jugadoHoy, rachaLocal: rachaLocal, ranking: ranking, revisar: revisar };
+  /*isac-cuenta:inicio*/
+  /* Cuenta opcional con correo (Supabase Auth, enlace o código por correo, sin contraseña). La pantalla de
+     entrar/registrarse y el perfil viven en perfil.html; aquí solo lo que necesitan TODAS las páginas:
+     - la sesión (isac_sesion_v1 en localStorage) y su renovación (el token dura 1 h);
+     - con sesión, los guardados de score/racha/analítica llevan el token (JWT = credencial firmada que dice
+       quién eres) para que el servidor los ligue a tu cuenta; el servidor pone tu apodo de cuenta;
+     - el secreto del dispositivo (prueba de que este navegador es dueño de su isac_device_id, que es público
+       en los rankings) se registra una vez para que nadie más pueda ligar este dispositivo a su cuenta;
+     - aviso en los juegos si tu apodo guardado es de una cuenta registrada y aquí no has entrado.
+     El correo no se guarda aquí fuera de la sesión ni se manda a otro sitio que no sea Supabase. */
+  var SES_KEY = 'isac_sesion_v1';
+  function leerSesion() { try { return JSON.parse(rawGet.call(store, SES_KEY) || 'null'); } catch (e) { return null; } }
+  function guardarSesion(s) {
+    try {
+      if (!s) { store.removeItem(SES_KEY); return; }
+      rawSet.call(store, SES_KEY, JSON.stringify(s));
+      if (s.nickname) rawSet.call(store, 'isac_player_nickname', s.nickname);
+    } catch (e) {}
+  }
+  function nickCuenta() { var s = leerSesion(); return s && s.access_token && s.nickname ? s.nickname : null; }
+  var renovando = null;
+  /* sesión vigente (renueva si le falta menos de 1 min); null si no hay o ya no sirve */
+  function sesion() {
+    var s = leerSesion();
+    if (!s || !s.access_token || !s.refresh_token) return Promise.resolve(null);
+    if ((s.expires_at || 0) - 60 > Date.now() / 1000) return Promise.resolve(s);
+    if (renovando) return renovando;
+    renovando = fetchOriginal.call(window, SB_URL + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST', cache: 'no-store',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: s.refresh_token })
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.ok && j && j.access_token) {
+          var n = leerSesion() || {};
+          n.access_token = j.access_token; n.refresh_token = j.refresh_token;
+          n.expires_at = j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600);
+          guardarSesion(n);
+          return n;
+        }
+        if (r.status >= 400 && r.status < 500) guardarSesion(null);   // sesión revocada o cuenta borrada
+        return null;
+      });
+    }).catch(function () { return null; }).then(function (x) { renovando = null; return x; });
+    return renovando;
+  }
+  function secretoDispositivo() {
+    var s = rawGet.call(store, 'isac_device_secret');
+    if (!s || s.length < 32) {
+      var a = new Uint8Array(24);
+      try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < a.length; i++) a[i] = Math.random() * 256 | 0; }
+      s = Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      try { rawSet.call(store, 'isac_device_secret', s); } catch (e) {}
+    }
+    return s;
+  }
+  function rpc(nombre, body, conSesion) {
+    var go = function (s) {
+      var h = { apikey: SB_KEY, 'Content-Type': 'application/json' };
+      if (s) h.Authorization = 'Bearer ' + s.access_token;
+      return fetchOriginal.call(window, SB_URL + '/rest/v1/rpc/' + nombre, { method: 'POST', cache: 'no-store', headers: h, body: JSON.stringify(body || {}) })
+        .then(function (r) {
+          return r.json().catch(function () { return null; }).then(function (j) {
+            if (!r.ok) { var e = new Error((j && (j.message || j.msg)) || ('HTTP ' + r.status)); e.status = r.status; e.code = j && j.code; e.detail = j && j.detail; throw e; }
+            return j;
+          });
+        });
+    };
+    return conSesion ? sesion().then(go) : go(null);
+  }
+  /* con sesión, los POST a estas tablas llevan el JWT (si no hay sesión válida, salen como antes) */
+  var TABLAS_CUENTA = /\/rest\/v1\/(game_scores|isac_racha|site_events)(\?|$)/;
+  var fetchOriginal = window.fetch;
+  if (fetchOriginal && fetchOriginal._isacOriginal) fetchOriginal = fetchOriginal._isacOriginal;
+  if (fetchOriginal) {
+    var envuelto = function (input, init) {
+      try {
+        var url = typeof input === 'string' ? input : '';
+        var metodo = String((init && init.method) || 'GET').toUpperCase();
+        if (url && metodo === 'POST' && url.indexOf(SB_URL + '/rest/v1/') === 0 && TABLAS_CUENTA.test(url) && leerSesion()) {
+          return sesion().then(function (s) {
+            if (!s) return fetchOriginal.call(window, input, init);
+            var h = {}, orig = (init && init.headers) || {};
+            if (typeof Headers !== 'undefined' && orig instanceof Headers) orig.forEach(function (v, k) { h[k] = v; });
+            else Object.keys(orig).forEach(function (k) { h[k] = orig[k]; });
+            Object.keys(h).forEach(function (k) { if (k.toLowerCase() === 'authorization') delete h[k]; });
+            h.Authorization = 'Bearer ' + s.access_token;
+            var ini = {}; Object.keys(init || {}).forEach(function (k) { ini[k] = init[k]; });
+            ini.headers = h;
+            return fetchOriginal.call(window, input, ini);
+          });
+        }
+      } catch (e) {}
+      return fetchOriginal.apply(window, arguments);
+    };
+    envuelto._isacOriginal = fetchOriginal;
+    window.fetch = envuelto;
+  }
+  /* registra el secreto de este dispositivo (una vez; si falla se reintenta en la siguiente visita) */
+  (function initSecreto() {
+    try {
+      var id = deviceId();
+      if (rawGet.call(store, 'isac_device_secret_ok') === id) return;
+      setTimeout(function () {
+        rpc('isac_dispositivo_init', { p_device: id, p_secreto: secretoDispositivo() }).then(function (ok) {
+          if (ok === true) try { rawSet.call(store, 'isac_device_secret_ok', id); } catch (e) {}
+        }).catch(function () {});
+      }, 2500);
+    } catch (e) {}
+  })();
+  /* al abrir: con sesión, el apodo de la cuenta; sin sesión, avisa en los juegos si el apodo guardado es de una cuenta */
+  (function apodo() {
+    try {
+      var nc = nickCuenta();
+      if (nc) { if (rawGet.call(store, 'isac_player_nickname') !== nc) rawSet.call(store, 'isac_player_nickname', nc); return; }
+      var nick = (rawGet.call(store, 'isac_player_nickname') || '').trim();
+      if (!nick || JUEGOS.indexOf(paginaActual()) < 0) return;
+      var ck = 'isac_apodo_reservado:' + nick.toLowerCase(), memo = null;
+      try { memo = sessionStorage.getItem(ck); } catch (e) {}
+      var avisar = function () {
+        var pinta = function () {
+          if (document.getElementById('isac-aviso-apodo') || !document.body) return;
+          var d = document.createElement('div');
+          d.id = 'isac-aviso-apodo'; d.setAttribute('role', 'status');
+          d.style.cssText = 'position:sticky;top:0;z-index:9999;background:#fff7ed;color:#7c2d12;border-bottom:2px solid #fdba74;' +
+            'padding:8px 12px;font:600 14px/1.35 Sora,system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap;';
+          var t = document.createElement('span'); t.style.cssText = 'flex:1;min-width:200px;';
+          t.textContent = 'El apodo «' + nick + '» es de una cuenta registrada: para guardar tu score con él, entra con tu correo. Si no es tuyo, usa otro apodo.';
+          var a = document.createElement('a'); a.href = ROOT + 'perfil.html'; a.textContent = 'Entrar';
+          a.style.cssText = 'background:#00593f;color:#fff;border-radius:999px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;';
+          var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Cerrar aviso');
+          x.style.cssText = 'background:none;border:0;color:inherit;font-size:18px;min-width:44px;min-height:44px;cursor:pointer;';
+          x.onclick = function () { d.remove(); };
+          d.appendChild(t); d.appendChild(a); d.appendChild(x);
+          document.body.insertBefore(d, document.body.firstChild);
+        };
+        if (document.body) pinta(); else document.addEventListener('DOMContentLoaded', pinta);
+      };
+      if (memo === '1') return avisar();
+      if (memo === '0') return;
+      rpc('isac_apodo_reservado', { p_nickname: nick }).then(function (res) {
+        try { sessionStorage.setItem(ck, res ? '1' : '0'); } catch (e) {}
+        if (res) avisar();
+      }).catch(function () {});
+    } catch (e) {}
+  })();
+  var cuenta = { sesion: sesion, leerSesion: leerSesion, guardarSesion: guardarSesion, rpc: rpc, deviceId: deviceId,
+    secreto: secretoDispositivo, fetch: function (u, o) { return fetchOriginal.call(window, u, o); }, SB_URL: SB_URL, SB_KEY: SB_KEY, ROOT: ROOT };
+  /*isac-cuenta:fin*/
+
+  window.ISAC_PROGRESO = { hoy: hoy, jugadoHoy: jugadoHoy, rachaLocal: rachaLocal, ranking: ranking, revisar: revisar, cuenta: cuenta };
 })();
