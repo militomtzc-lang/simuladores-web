@@ -295,7 +295,7 @@ function render(deporteDe) {
     box.appendChild(el('p', 'sec-sub', juegos.length ? sec.sub + ' · retos de hoy' : sec.sub));
     if (juegos.length) {
       const g = el('div', 'grid');
-      juegos.forEach(j => g.appendChild(card(j, jugados, null)));
+      juegos.forEach(j => g.appendChild(card(j, jugados, deporteDe(j.id) === 'nhl' ? '🏒 NHL' : null)));
       box.appendChild(g);
     } else {
       box.appendChild(el('div', 'sec-empty', sec.pronto ? 'Próximamente: estamos preparando retos de ' + sec.nombre + '.' : 'Hoy no hay retos de ' + sec.nombre + '. Vuelve mañana: los juegos rotan de deporte cada día.'));
