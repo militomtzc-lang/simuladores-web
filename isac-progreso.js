@@ -480,5 +480,91 @@
     secreto: secretoDispositivo, fetch: function (u, o) { return fetchOriginal.call(window, u, o); }, SB_URL: SB_URL, SB_KEY: SB_KEY, ROOT: ROOT };
   /*isac-cuenta:fin*/
 
-  window.ISAC_PROGRESO = { hoy: hoy, jugadoHoy: jugadoHoy, rachaLocal: rachaLocal, ranking: ranking, revisar: revisar, cuenta: cuenta };
+  /*isac-app:inicio*/
+  /* App en el celular (plan aprobado 2026-12-02, etapas 0 y 1; detalle en JuegosISAC/HANDOFF_hub.md).
+     - SELLO: VERSION se ve en el pie del hub y en el menú ⋯ de los juegos. Cada cambio de la capa la sube
+       (vAAAA-MM-DD + letra) para que en el iPhone se sepa si ya llegó la versión nueva.
+     - Zoom bloqueado en aparatos táctiles: maximum-scale=1 en el viewport, touch-action: manipulation (sin
+       zoom por doble toque), se cancela gesturestart (pellizco en iPhone) y letra de 16 px en campos (iPhone
+       hace zoom al enfocar un campo con letra menor). En escritorio no cambia nada.
+     - Transición hub <-> juego con View Transitions (animación nativa del navegador; si no la soporta, igual que antes).
+     - En pantallas de 600 px o menos carga isac-app.js (barra fija, dock, menú ⋯ y tarjeta de resultado) y el
+       adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
+     Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
+  var VERSION = 'v2026-12-01a';
+  var APP_JUEGOS = ['krillion', 'connections'];   // juegos con adaptador (etapa 1)
+  function tactil() {
+    try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
+  }
+  function cuandoListo(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
+  function estilo(id, css) {
+    if (document.getElementById(id)) return;
+    var st = document.createElement('style'); st.id = id; st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+  }
+  (function zoom() {
+    try {
+      if (!tactil()) return;
+      estilo('isac-zoom-css', 'html { touch-action: manipulation; }' +
+        'input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }');
+      var ajusta = function () {
+        var m = document.querySelector('meta[name=viewport]');
+        if (!m) { m = document.createElement('meta'); m.name = 'viewport'; m.content = 'width=device-width, initial-scale=1'; (document.head || document.documentElement).appendChild(m); }
+        if (!/maximum-scale/.test(m.content)) m.content = m.content + ', maximum-scale=1';
+      };
+      ajusta(); cuandoListo(ajusta);   // el meta de los juegos viene DESPUÉS de este script
+      var no = function (e) { e.preventDefault(); };
+      document.addEventListener('gesturestart', no, { passive: false });
+      document.addEventListener('gesturechange', no, { passive: false });
+      document.addEventListener('touchmove', function (e) { if (e.scale !== undefined && e.scale !== 1) e.preventDefault(); }, { passive: false });
+    } catch (e) {}
+  })();
+  (function transicion() {
+    try {
+      estilo('isac-vt-css', '@media (max-width: 600px) { @view-transition { navigation: auto; }' +
+        '::view-transition-old(root) { animation: 160ms ease-in both isac-vt-sale; }' +
+        '::view-transition-new(root) { animation: 240ms ease-out both isac-vt-entra; } }' +
+        '@keyframes isac-vt-sale { to { opacity: 0; } }' +
+        '@keyframes isac-vt-entra { from { opacity: 0; transform: translateY(12px); } }' +
+        '@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }');
+    } catch (e) {}
+  })();
+  (function sello() {
+    try {
+      var pg = paginaActual();
+      if (pg !== 'hub' && pg !== 'rotacion') return;
+      cuandoListo(function () {
+        var f = document.querySelector('footer');
+        if (!f || document.getElementById('isac-sello')) return;
+        var s = document.createElement('span');
+        s.id = 'isac-sello'; s.textContent = 'ISAC GAMES ' + VERSION;
+        s.style.cssText = 'font-size:.7rem;color:#64748b;letter-spacing:.04em;padding:6px 0;';
+        f.appendChild(s);
+      });
+    } catch (e) {}
+  })();
+  (function cargarApp() {
+    try {
+      var pg = paginaActual();
+      if (APP_JUEGOS.indexOf(pg) < 0 || /[?&]app=0\b/.test(location.search)) return;
+      var root = document.documentElement;
+      /* mientras carga la capa no se ve el juego "de escritorio" un instante (máximo 2.5 s, por si la capa falla) */
+      if ((screen.width || 999) <= 600 || window.innerWidth <= 600) {
+        estilo('isac-app-pre', '@media (max-width: 600px) { html.isac-app-cargando body { visibility: hidden; } }');
+        root.classList.add('isac-app-cargando');
+        setTimeout(function () { root.classList.remove('isac-app-cargando'); }, 2500);
+      }
+      cuandoListo(function () {
+        if (!(window.matchMedia && matchMedia('(max-width: 600px)').matches)) { root.classList.remove('isac-app-cargando'); return; }
+        var s = document.createElement('script');
+        s.src = ROOT + 'isac-app.js?v=' + VERSION;
+        s.onerror = function () { root.classList.remove('isac-app-cargando'); };
+        document.head.appendChild(s);
+      });
+    } catch (e) {}
+  })();
+  /*isac-app:fin*/
+
+  window.ISAC_PROGRESO = { hoy: hoy, jugadoHoy: jugadoHoy, rachaLocal: rachaLocal, ranking: ranking, revisar: revisar, cuenta: cuenta,
+    version: VERSION, deporteDelReto: deporteDelReto, deporteDe: deporteDe, paginaActual: paginaActual };
 })();
