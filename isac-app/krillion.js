@@ -35,20 +35,30 @@
     background: rgba(255, 255, 255, .9); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   /* el aviso de cada jugada sale justo arriba del dock (no tapa la animación) */
   body.ia-krillion.kr-imm .toast-bar { top: auto !important; bottom: calc(var(--ia-ksvgb, 96px) + 6px); }
-  /* teclado abierto (poco alto): barra de puntos y pregunta más compactas, sin quitar texto */
+  /* teclado abierto (poco alto), v2026-12-02b: todo lo que no es cancha se encoge para que la cancha quede grande.
+     La barra de puntos pasa a ser una tira de texto sobre el verde (sin cajas) y sin el tiempo, que ya está en el
+     anillo del dock; la pregunta y el dock usan menos relleno. Nada de esto cambia el reloj ni el puntaje. */
   @media (max-height: 560px) {
-    body.ia-krillion.kr-imm .k-bar { margin-top: 4px; }
-    body.ia-krillion.kr-imm .k-stat { padding: 1px 4px; border-radius: 8px; }
-    body.ia-krillion.kr-imm .k-stat small { font-size: .5rem; }
-    body.ia-krillion.kr-imm .k-stat b { font-size: 1rem; }
-    body.ia-krillion.kr-imm .k-prompt { margin-top: 4px; padding: 4px 9px; }
+    body.ia-krillion.kr-imm .k-bar { margin: 2px 10px 0; gap: 10px; justify-content: center; }
+    body.ia-krillion.kr-imm .k-stat { flex: none; flex-direction: row; align-items: baseline; gap: 4px; padding: 0; border: 0; border-radius: 0;
+      background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+    body.ia-krillion.kr-imm .k-stat:last-child { display: none; }
+    body.ia-krillion.kr-imm .k-stat small { font-size: .55rem; color: rgba(255, 255, 255, .8); }
+    body.ia-krillion.kr-imm .k-stat b { font-size: .95rem; line-height: 1.1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+    body.ia-krillion.kr-imm .k-prompt { margin-top: 2px; padding: 3px 9px; }
     body.ia-krillion.kr-imm .k-prompt .round-tag { display: none; }
-    body.ia-krillion.kr-imm .k-q { font-size: .86rem; line-height: 1.2; }
-    body.ia-krillion.kr-imm .k-dock { padding: 6px; margin-bottom: 6px; }
-    body.ia-krillion.kr-imm .k-dock .tries { margin-top: 3px; }
+    body.ia-krillion.kr-imm .k-q { font-size: .84rem; line-height: 1.18; }
+    body.ia-krillion.kr-imm .k-dock { padding: 4px 6px; margin-bottom: 4px; }
+    body.ia-krillion.kr-imm .k-dock-row { gap: 6px; }
+    body.ia-krillion.kr-imm .k-ring { width: 36px; height: 36px; }
+    body.ia-krillion.kr-imm .k-ring span { font-size: 1.05rem; }
+    body.ia-krillion.kr-imm .k-dock .answer-input { padding: .5rem .7rem; }
+    body.ia-krillion.kr-imm .k-dock .btn-primary { padding: .55rem .85rem; }
+    body.ia-krillion.kr-imm .k-dock .tries { margin-top: 2px; font-size: .68rem; }
     /* el aviso pasa arriba, sobre la barra de puntos: abajo taparía la jugada */
-    body.ia-krillion.kr-imm .toast-bar { top: 2px !important; bottom: auto !important; z-index: 6; }
-    body.ia-krillion.kr-imm .toast-msg { font-size: .8rem; padding: .35rem .8rem; }
+    body.ia-krillion.kr-imm .toast-bar { top: 1px !important; bottom: auto !important; z-index: 6; }
+    /* una sola línea del alto de la tira: tapa los puntos un momento, nunca la pregunta ni la cancha */
+    body.ia-krillion.kr-imm .toast-msg { font-size: .72rem; line-height: 1.25; padding: 1px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; box-sizing: border-box; }
   }
   body.ia-krillion:not(.kr-imm) .wrapper { position: fixed; left: 0; right: 0; top: calc(var(--ia-vt, 0px) + var(--ia-top, 44px));
     height: calc(var(--ia-vh, 100dvh) - var(--ia-top, 44px)); max-width: 600px; margin: 0 auto; box-sizing: border-box;
@@ -117,6 +127,20 @@
         var ro = new ResizeObserver(hueco);
         [wrap, dock, prompt].forEach(function (n) { ro.observe(n); });
         new MutationObserver(hueco).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      }
+      /* encuadre (v2026-12-02b): el diamante de MLB es cuadrado pero sus orillas de arriba y abajo están vacías; con la
+         pantalla inmersiva se recorta el viewBox a la zona con juego (de la bomba de 450 pies, y=30, a home, y≈535) para
+         que el dibujo salga más grande. Solo cambia qué parte del dibujo se ve; el juego vuelve a poner 0 0 600 600 en
+         cada render y aquí se corrige al momento. */
+      var RECORTE = { mlb: '0 14 600 528' }, svg = document.getElementById('field-svg');
+      function encuadre() {
+        if (!svg || !document.body.classList.contains('kr-imm') || typeof SK === 'undefined' || !SK) return;
+        var r = RECORTE[SK.id];
+        if (r && svg.getAttribute('viewBox') === '0 0 600 600') svg.setAttribute('viewBox', r);
+      }
+      if (svg && window.MutationObserver) {
+        new MutationObserver(encuadre).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+        new MutationObserver(encuadre).observe(document.body, { attributes: true, attributeFilter: ['class'] });
       }
       if (listo()) renderAll();   // si el juego ya pintó antes de cargar la capa
     }
