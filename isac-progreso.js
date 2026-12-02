@@ -157,13 +157,14 @@
 
   /* 4) sticker del ISACBOT del deporte del reto (Missing XI, ISAC-Grid y Connections; Krillion lo trae su skin;
         Adivina no, porque el deporte sería una pista). Se actualiza si el jugador cambia de día en el archivo. */
-  var STICKER = { nfl: 'americano1', mlb: 'beis', nba: 'basket', fut: 'fut1', 'fútbol': 'fut1', futbol: 'fut1' };
+  var STICKER = { nfl: 'americano1', mlb: 'beis', nba: 'basket', nhl: 'hockey', fut: 'fut1', 'fútbol': 'fut1', futbol: 'fut1' };
   function deporteDelReto() {
     try {
       if (typeof puzzle === 'undefined' || !puzzle) return null;
       var path = location.pathname;
       if (/missing-?xi/.test(path)) return String(puzzle.sport || '').toLowerCase();
       if (/grid/.test(path)) return puzzle.league || null;
+      if (/franchise/.test(path)) return (puzzle.mode && puzzle.mode !== 'multi') ? puzzle.mode : null;   // fase 3: deporte del día
       if (/connections/.test(path)) {
         var t = puzzle.theme || '';
         return /\bMLB\b/.test(t) ? 'mlb' : /\bNFL\b/.test(t) ? 'nfl' : /\bNBA\b/.test(t) ? 'nba' : /f[uú]tbol/i.test(t) ? 'fut' : null;
@@ -215,7 +216,7 @@
   function normDeporte(s) {
     s = String(s || '').toLowerCase();
     if (/^(f[uú]tbol|futbol|soccer|fut)$/.test(s)) return 'fut';
-    return ['mlb', 'nfl', 'nba', 'fut', 'multi', 'f1', 'tenis'].indexOf(s) >= 0 ? s : null;
+    return ['mlb', 'nfl', 'nba', 'nhl', 'fut', 'multi', 'f1', 'tenis'].indexOf(s) >= 0 ? s : null;
   }
   var statusPromesa = null;
   function deporteDe(juego, fecha) {
