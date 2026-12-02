@@ -12,8 +12,44 @@
   if (!APP) return;
   var css = `
   body.ia-krillion .k-back { display: none !important; }
+  /* Drive (v2026-12-02a): la cancha es el FONDO de toda la zona visible (debajo de la barra común y encima del
+     teclado) y la barra de puntos, la pregunta y el dock flotan encima, semitransparentes, como en el Krillion
+     original sobre el mar. Las 4 piezas comparten la misma celda de la cuadrícula: la escena ocupa todas las filas.
+     El DIBUJO (svg) se acomoda en el hueco libre entre la pregunta y el dock (--ia-ksvgt / --ia-ksvgb, medidos en JS):
+     así la cámara del juego encuadra la jugada completa y nada queda tapado; el resto lleva el fondo verde del juego. */
   body.ia-krillion.kr-imm .wrapper { top: calc(var(--kvt, 0px) + var(--ia-top, 44px)) !important; height: calc(var(--kvh, 100dvh) - var(--ia-top, 44px)) !important;
-    padding-top: 6px !important; max-width: 600px !important; }
+    max-width: 600px !important; padding: 0 !important; gap: 0 !important; grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+    grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: none !important; }
+  body.ia-krillion.kr-imm .play-area { grid-area: 1 / 1 / -1 / 2 !important; z-index: auto; }
+  body.ia-krillion.kr-imm .field-card { border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
+  body.ia-krillion.kr-imm #field-svg { border-radius: 0 !important; position: absolute; left: 0; right: 0; top: var(--ia-ksvgt, 0px);
+    height: calc(100% - var(--ia-ksvgt, 0px) - var(--ia-ksvgb, 0px)) !important; }
+  body.ia-krillion.kr-imm .field-info { display: none !important; }
+  body.ia-krillion.kr-imm .k-bar { grid-area: 1 / 1 / 2 / 2 !important; z-index: 3; margin: 6px 8px 0; align-self: start; }
+  body.ia-krillion.kr-imm .k-stat { background: rgba(255, 255, 255, .82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-color: rgba(226, 232, 240, .7); }
+  body.ia-krillion.kr-imm .k-prompt { grid-area: 2 / 1 / 3 / 2 !important; z-index: 3; margin: 6px 8px 0; align-self: start;
+    background: rgba(255, 255, 255, .84); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-color: rgba(226, 232, 240, .7);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .18); }
+  body.ia-krillion.kr-imm .k-prompt.wait { opacity: .7; }
+  body.ia-krillion.kr-imm .k-dock { grid-area: 4 / 1 / 5 / 2 !important; z-index: 3; margin: 0 8px max(8px, env(safe-area-inset-bottom)); align-self: end;
+    background: rgba(255, 255, 255, .9); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  /* el aviso de cada jugada sale justo arriba del dock (no tapa la animación) */
+  body.ia-krillion.kr-imm .toast-bar { top: auto !important; bottom: calc(var(--ia-ksvgb, 96px) + 6px); }
+  /* teclado abierto (poco alto): barra de puntos y pregunta más compactas, sin quitar texto */
+  @media (max-height: 560px) {
+    body.ia-krillion.kr-imm .k-bar { margin-top: 4px; }
+    body.ia-krillion.kr-imm .k-stat { padding: 1px 4px; border-radius: 8px; }
+    body.ia-krillion.kr-imm .k-stat small { font-size: .5rem; }
+    body.ia-krillion.kr-imm .k-stat b { font-size: 1rem; }
+    body.ia-krillion.kr-imm .k-prompt { margin-top: 4px; padding: 4px 9px; }
+    body.ia-krillion.kr-imm .k-prompt .round-tag { display: none; }
+    body.ia-krillion.kr-imm .k-q { font-size: .86rem; line-height: 1.2; }
+    body.ia-krillion.kr-imm .k-dock { padding: 6px; margin-bottom: 6px; }
+    body.ia-krillion.kr-imm .k-dock .tries { margin-top: 3px; }
+    /* el aviso pasa arriba, sobre la barra de puntos: abajo taparía la jugada */
+    body.ia-krillion.kr-imm .toast-bar { top: 2px !important; bottom: auto !important; z-index: 6; }
+    body.ia-krillion.kr-imm .toast-msg { font-size: .8rem; padding: .35rem .8rem; }
+  }
   body.ia-krillion:not(.kr-imm) .wrapper { position: fixed; left: 0; right: 0; top: calc(var(--ia-vt, 0px) + var(--ia-top, 44px));
     height: calc(var(--ia-vh, 100dvh) - var(--ia-top, 44px)); max-width: 600px; margin: 0 auto; box-sizing: border-box;
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; overflow: hidden; }
@@ -69,6 +105,19 @@
           app.refrescar();
         } catch (e) { console.warn('[isac-app] krillion', e); }
       };
+      /* hueco libre entre la pregunta y el dock: ahí va el dibujo de la cancha (y el aviso, justo arriba del dock) */
+      var wrap = document.querySelector('.wrapper'), dock = document.getElementById('k-dock'), prompt = document.getElementById('k-prompt'),
+        root = document.documentElement;
+      function hueco() {
+        if (!document.body.classList.contains('kr-imm') || !prompt.offsetHeight || !dock.offsetHeight) return;
+        root.style.setProperty('--ia-ksvgt', (prompt.offsetTop + prompt.offsetHeight + 4) + 'px');
+        root.style.setProperty('--ia-ksvgb', Math.max(0, wrap.clientHeight - dock.offsetTop + 4) + 'px');
+      }
+      if (wrap && dock && prompt && window.ResizeObserver) {
+        var ro = new ResizeObserver(hueco);
+        [wrap, dock, prompt].forEach(function (n) { ro.observe(n); });
+        new MutationObserver(hueco).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      }
       if (listo()) renderAll();   // si el juego ya pintó antes de cargar la capa
     }
   });
