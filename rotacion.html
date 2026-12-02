@@ -94,7 +94,7 @@
         if (!lista.length) chips.appendChild(el('span', 'none', '—'));
         lista.forEach(g => {
           const est = r.estimado.indexOf(g.id) >= 0 && !g.seccion;
-          const c = el('span', 'chip' + (est ? ' est' : ''), g.emoji + ' ' + g.nombre);
+          const c = el('span', 'chip' + (est ? ' est' : ''), g.emoji + ' ' + g.nombre + (r.deportes[g.id] === 'nhl' ? ' · 🏒 NHL' : ''));
           if (est) c.title = 'Estimado: todavía no se genera este reto';
           chips.appendChild(c);
         });
