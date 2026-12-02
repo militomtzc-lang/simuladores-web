@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ISAC GAMES · Mi perfil</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#00593f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --green: #00593f; --green-hover: #007554; --green-soft: #e6f2ee; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569; --border: #e2e8f0; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Sora', system-ui, -apple-system, sans-serif; line-height: 1.45; padding-bottom: env(safe-area-inset-bottom); }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  a.back { display: inline-flex; align-items: center; min-height: 44px; font-size: .85rem; font-weight: 700; color: var(--green); text-decoration: none; background: var(--green-soft); padding: 0 .9rem; border-radius: 999px; }
+  .head { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; }
+  .head img { height: 74px; width: auto; }
+  h1 { color: var(--green); font-size: 1.6rem; margin: 0; line-height: 1.15; }
+  h2 { font-size: 1rem; margin: 0 0 10px; color: var(--green); }
+  p { margin: 0 0 10px; }
+  .lead { color: var(--muted); font-size: .9rem; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  label.f { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); margin: 10px 0 4px; }
+  input[type=email], input[type=text] { width: 100%; font: inherit; font-size: 16px; min-height: 48px; border-radius: 12px; border: 1px solid #cbd5e1; padding: 0 14px; background: #fff; color: var(--text); }
+  input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #86c5ae; outline-offset: 2px; }
+  input.code { font-size: 1.6rem; letter-spacing: .35em; text-align: center; font-variant-numeric: tabular-nums; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-size: .85rem; margin: 14px 0 4px; cursor: pointer; }
+  .check input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: var(--green); }
+  .check a { color: var(--green); font-weight: 700; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  button { font: inherit; font-weight: 700; font-size: .95rem; min-height: 48px; border-radius: 999px; border: 0; padding: 0 20px; cursor: pointer; background: var(--green); color: #fff; }
+  button:hover { background: var(--green-hover); }
+  button[disabled] { opacity: .55; cursor: default; }
+  button.sec { background: var(--green-soft); color: var(--green); }
+  button.peligro { background: #fee2e2; color: #991b1b; }
+  .msg { font-size: .85rem; margin-top: 10px; color: var(--muted); min-height: 1.2em; }
+  .msg.err { color: #991b1b; font-weight: 700; }
+  .msg.ok { color: var(--green); font-weight: 700; }
+  .nota { font-size: .75rem; color: var(--muted); }
+  .quien { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .quien b { font-size: 1.35rem; }
+  .quien span { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+  .kpis { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+  .kpi b { display: block; font-size: 1.6rem; font-weight: 800; color: var(--green); font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .kpi span { font-size: .75rem; color: var(--muted); }
+  .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-auto-columns: minmax(0, 14px); gap: 2px; padding-bottom: 4px; }
+  .heat i { width: 100%; aspect-ratio: 1; border-radius: 2px; background: #eef2f6; display: block; }
+  .heat i.on { background: var(--green); }
+  .heat i.hoy { box-shadow: inset 0 0 0 2px #f59e0b; }
+  .heat i.fut { visibility: hidden; }
+  .tbl { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  th { text-align: left; color: var(--muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; background: #f1f5f9; }
+  td { padding: 8px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  td.n, th.n { text-align: right; }
+  .bars { display: grid; gap: 6px; }
+  .bar { display: grid; grid-template-columns: 6.5em 1fr 2.6em; gap: 8px; align-items: center; font-size: .82rem; }
+  .bar .track { background: #f1f5f9; border-radius: 6px; height: 14px; overflow: hidden; }
+  .bar .fill { background: var(--green); height: 100%; border-radius: 6px; min-width: 2px; }
+  .bar .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  [hidden] { display: none !important; }
+  @media (min-width: 640px) { .kpis { grid-template-columns: repeat(3, 1fr); } h1 { font-size: 2rem; } }
+</style>
+<script src="isac-progreso.js"></script>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Hub ISAC Games</a>
+  <div class="head">
+    <img id="bot" src="assets/ISACLOGOS/saluda.webp" alt="" onerror="this.hidden=true">
+    <div>
+      <h1 id="titulo">Mi perfil</h1>
+      <p class="lead" id="sub">Tu racha, tus scores y tus estadísticas en todos tus dispositivos.</p>
+    </div>
+  </div>
+
+  <!-- 1) pedir correo -->
+  <section class="panel" id="vCorreo" hidden>
+    <h2>Entra o crea tu cuenta (opcional)</h2>
+    <p class="lead">Sin contraseña: te mandamos un enlace y un código a tu correo. Puedes seguir jugando sin cuenta.</p>
+    <form id="fCorreo" novalidate>
+      <label class="f" for="email">Correo</label>
+      <input type="email" id="email" autocomplete="email" inputmode="email" placeholder="tu@correo.com" required>
+      <label class="f" for="nick1">Apodo para los rankings <span class="nota">(si es tu primera vez; 2 a 18 caracteres)</span></label>
+      <input type="text" id="nick1" maxlength="18" autocomplete="nickname" placeholder="Tu apodo">
+      <label class="check"><input type="checkbox" id="acepto"> <span>Leí y acepto el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>. Tu correo nunca aparece en rankings ni se comparte.</span></label>
+      <div class="btns"><button type="submit" id="bEnviar">Enviarme el código</button></div>
+      <div class="msg" id="mCorreo" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <!-- 2) escribir el código -->
+  <section class="panel" id="vCodigo" hidden>
+    <h2>Revisa tu correo</h2>
+    <p class="lead" id="tCodigo"></p>
+    <form id="fCodigo" novalidate>
+      <label class="f" for="codigo">Código</label>
+      <input type="text" id="codigo" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••">
+      <div class="btns">
+        <button type="submit" id="bEntrar">Entrar</button>
+        <button type="button" class="sec" id="bReenviar">Reenviar</button>
+        <button type="button" class="sec" id="bOtro">Usar otro correo</button>
+      </div>
+      <div class="msg" id="mCodigo" aria-live="polite"></div>
+    </form>
+    <p class="nota">¿No llega? Revisa spam o promociones. El código vence en 1 hora. Si instalaste ISAC GAMES como app, escribe aquí el código en lugar de tocar el enlace.</p>
+  </section>
+
+  <!-- 3) completar registro (ya con sesión, sin cuenta) -->
+  <section class="panel" id="vRegistro" hidden>
+    <h2>Último paso: elige tu apodo</h2>
+    <p class="lead" id="tRegistro"></p>
+    <form id="fRegistro" novalidate>
+      <label class="f" for="nick2">Apodo para los rankings (2 a 18 caracteres)</label>
+      <input type="text" id="nick2" maxlength="18" autocomplete="nickname" placeholder="Tu apodo">
+      <label class="check"><input type="checkbox" id="acepto2"> <span>Leí y acepto el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label>
+      <div class="btns"><button type="submit" id="bRegistrar">Crear mi cuenta</button><button type="button" class="sec" id="bCancelar">Cancelar</button></div>
+      <div class="msg" id="mRegistro" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <!-- 4) perfil -->
+  <div id="vPerfil" hidden>
+    <section class="panel">
+      <div class="quien"><b id="pNick"></b><span id="pCorreo"></span></div>
+      <p class="nota" id="pDesde"></p>
+      <div class="msg" id="mPerfil" aria-live="polite"></div>
+    </section>
+    <section class="kpis" id="kpis"></section>
+    <section class="panel">
+      <h2>Días jugados (últimos 6 meses)</h2>
+      <div class="heat" id="heat" aria-label="Calendario de días jugados"></div>
+      <p class="nota">Cada cuadro es un día (columnas = semanas). Verde = completaste al menos un reto de ese día.</p>
+    </section>
+    <section class="panel">
+      <h2>Por juego</h2>
+      <div class="tbl"><table id="porJuego"></table></div>
+      <p class="nota">Scores guardados en los rankings diarios. Top 10 = veces que quedaste entre los 10 primeros del día; mejor lugar = tu mejor posición.</p>
+    </section>
+    <section class="panel" id="secDep">
+      <h2>Por deporte</h2>
+      <div class="bars" id="porDep"></div>
+    </section>
+    <section class="panel">
+      <h2>Tu cuenta</h2>
+      <p class="nota" id="pDisp"></p>
+      <div class="btns">
+        <button type="button" class="sec" id="bSalir">Cerrar sesión</button>
+        <button type="button" class="peligro" id="bBorrar">Borrar mi cuenta</button>
+      </div>
+      <p class="nota" style="margin-top:10px">Borrar tu cuenta elimina tu correo y libera tu apodo. Tus scores ya publicados se quedan en los rankings de cada día, sin ligarse a ningún correo. <a href="privacidad.html">Aviso de privacidad</a>.</p>
+    </section>
+  </div>
+
+  <p class="msg" id="cargando">Cargando…</p>
+</main>
+<script>
+(function () {
+  var P = window.ISAC_PROGRESO, C = P && P.cuenta;
+  var VERSION_AVISO = 'v1-2026-12';
+  var PEND = 'isac_registro_pendiente';
+  var NOMBRES = { weddle: 'Franchise Guesser', jeopardy: 'ISACtrivia', strands: 'StatStrands', connections: 'ISAC-Connections',
+    missing_xi: 'Missing XI', krillion: 'ISAC-Krillion', adivina: 'ISACBOT Adivina', grid: 'ISAC-Grid' };
+  var EMOJI = { weddle: '🏆', jeopardy: '🎯', strands: '🔤', connections: '🧩', missing_xi: '🏟️', krillion: '🦑', adivina: '🤖', grid: '🔢' };
+  var DEP = { mlb: '⚾ MLB', nfl: '🏈 NFL', fut: '⚽ Fútbol', nba: '🏀 NBA', multi: '🌐 Multi', f1: '🏎️ F1', tenis: '🎾 Tenis', 'sin dato': '¿? Sin dato' };
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function fmt(n) { return n == null ? '—' : Number(n).toLocaleString('es-MX'); }
+  function msg(id, t, tipo) { var m = $(id); m.textContent = t || ''; m.className = 'msg' + (tipo ? ' ' + tipo : ''); }
+  function vista(v) {
+    ['vCorreo', 'vCodigo', 'vRegistro', 'vPerfil'].forEach(function (x) { $(x).hidden = x !== v; });
+    $('cargando').hidden = !!v;
+    $('bot').src = 'assets/ISACLOGOS/' + (v === 'vPerfil' ? 'celebracion' : v === 'vCodigo' ? 'pensativo' : 'saluda') + '.webp';
+  }
+  function pend() { try { return JSON.parse(localStorage.getItem(PEND) || 'null'); } catch (e) { return null; } }
+  function setPend(p) { try { if (p) localStorage.setItem(PEND, JSON.stringify(p)); else localStorage.removeItem(PEND); } catch (e) {} }
+  function nickValido(n) { n = (n || '').trim(); return n.length >= 2 && n.length <= 18 && !/[<>\u0000-\u001f]/.test(n); }
+  function correoValido(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e || ''); }
+  function hoyCdmx() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }); }
+
+  if (!C) { $('cargando').textContent = 'No se pudo cargar. Recarga la página.'; return; }
+
+  function authFetch(path, body, token) {
+    var h = { apikey: C.SB_KEY, 'Content-Type': 'application/json' };
+    if (token) h.Authorization = 'Bearer ' + token;
+    return C.fetch(C.SB_URL + '/auth/v1/' + path, { method: 'POST', cache: 'no-store', headers: h, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) { var e = new Error(j.msg || j.error_description || j.message || ('HTTP ' + r.status)); e.status = r.status; e.code = j.error_code || j.code; throw e; }
+          return j;
+        });
+      });
+  }
+  function errAuth(e) {
+    if (e.status === 429 || /rate limit|seconds/i.test(e.message)) return 'Espera un minuto antes de pedir otro código.';
+    if (e.code === 'otp_expired' || e.status === 403 || /expired|invalid/i.test(e.message)) return 'Código incorrecto o vencido. Revisa el último correo o pide otro.';
+    if (/signups not allowed/i.test(e.message)) return 'Por ahora no se pueden crear cuentas nuevas.';
+    if (e.status >= 500) return 'El servicio de correo no respondió. Intenta en un momento.';
+    return 'No se pudo: ' + e.message;
+  }
+  function guardarTokens(j, extra) {
+    var s = { access_token: j.access_token, refresh_token: j.refresh_token,
+      expires_at: +j.expires_at || Math.floor(Date.now() / 1000) + (+j.expires_in || 3600) };
+    var u = j.user || {};
+    s.email = u.email || (extra && extra.email) || null;
+    C.guardarSesion(s);
+    return s;
+  }
+
+  /* --- enviar código --- */
+  var espera = 0, reloj = null;
+  function cuentaAtras() {
+    clearInterval(reloj);
+    espera = 60;
+    var tick = function () {
+      $('bReenviar').disabled = espera > 0;
+      $('bReenviar').textContent = espera > 0 ? 'Reenviar (' + espera + ' s)' : 'Reenviar';
+      if (espera-- <= 0) clearInterval(reloj);
+    };
+    tick(); reloj = setInterval(tick, 1000);
+  }
+  function enviar(email) {
+    var url = C.ROOT || (location.href.replace(/[^\/]*([?#].*)?$/, ''));
+    return authFetch('otp?redirect_to=' + encodeURIComponent(url + 'perfil.html'), { email: email, create_user: true });
+  }
+  $('fCorreo').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var email = $('email').value.trim().toLowerCase(), nick = $('nick1').value.trim();
+    if (!correoValido(email)) return msg('mCorreo', 'Escribe un correo válido.', 'err');
+    if (nick && !nickValido(nick)) return msg('mCorreo', 'El apodo debe tener de 2 a 18 caracteres (sin < ni >).', 'err');
+    if (!$('acepto').checked) return msg('mCorreo', 'Para crear tu cuenta necesitas aceptar el aviso de privacidad.', 'err');
+    $('bEnviar').disabled = true; msg('mCorreo', 'Enviando…');
+    enviar(email).then(function () {
+      setPend({ email: email, nick: nick, version: VERSION_AVISO, t: Date.now() });
+      mostrarCodigo(email);
+      cuentaAtras();
+    }).catch(function (e) { msg('mCorreo', errAuth(e), 'err'); })
+      .then(function () { $('bEnviar').disabled = false; });
+  });
+  function mostrarCodigo(email) {
+    $('tCodigo').textContent = 'Te mandamos un correo a ' + email + ' con un enlace y un código. Toca el enlace o escribe aquí el código.';
+    msg('mCodigo', '');
+    vista('vCodigo');
+    setTimeout(function () { try { $('codigo').focus(); } catch (e) {} }, 50);
+  }
+  $('bReenviar').addEventListener('click', function () {
+    var p = pend(); if (!p) return vista('vCorreo');
+    $('bReenviar').disabled = true;
+    enviar(p.email).then(function () { msg('mCodigo', 'Te mandamos otro correo.', 'ok'); cuentaAtras(); })
+      .catch(function (e) { msg('mCodigo', errAuth(e), 'err'); $('bReenviar').disabled = false; });
+  });
+  $('bOtro').addEventListener('click', function () { setPend(null); vista('vCorreo'); });
+  $('fCodigo').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var p = pend(), code = $('codigo').value.replace(/\D/g, '');
+    if (!p) return vista('vCorreo');
+    if (code.length < 6) return msg('mCodigo', 'Escribe el código completo.', 'err');
+    $('bEntrar').disabled = true; msg('mCodigo', 'Verificando…');
+    authFetch('verify', { type: 'email', email: p.email, token: code }).then(function (j) {
+      guardarTokens(j, p);
+      return despuesDeEntrar();
+    }).catch(function (e) { msg('mCodigo', errAuth(e), 'err'); })
+      .then(function () { $('bEntrar').disabled = false; });
+  });
+
+  /* --- con sesión: registrar/ligar y mostrar perfil --- */
+  function registrar(nick, version) {
+    return C.rpc('isac_cuenta_registrar', { p_nickname: nick || null, p_device: C.deviceId(), p_secreto: C.secreto(), p_version: version || null }, true);
+  }
+  function despuesDeEntrar() {
+    return C.rpc('isac_mi_cuenta', {}, true).then(function (c) {
+      if (!c) { C.guardarSesion(null); return inicio(); }
+      var s = C.leerSesion() || {};
+      if (c.email) { s.email = c.email; C.guardarSesion(s); }
+      if (c.registrado) return registrar(null, null).then(function (r) { return listo(r); });
+      var p = pend();
+      var nick = (p && p.nick) || (localStorage.getItem('isac_player_nickname') || '').trim();
+      if (p && p.version && p.email === (c.email || '').toLowerCase() && nickValido(nick)) {
+        return registrar(nick, p.version).then(listo).catch(function (e) { pedirRegistro(c.email, nick, e); });
+      }
+      pedirRegistro(c.email, nick);
+    }).catch(function (e) {
+      if (e.status === 401) { C.guardarSesion(null); return inicio(); }
+      vista('vCorreo'); msg('mCorreo', 'No se pudo abrir tu cuenta (' + e.message + '). Intenta de nuevo.', 'err');
+    });
+  }
+  function pedirRegistro(email, nick, err) {
+    $('tRegistro').textContent = 'Entraste como ' + (email || 'tu correo') + '. Elige el apodo con el que aparecerás en los rankings.';
+    $('nick2').value = nickValido(nick) ? nick : '';
+    var p = pend(); $('acepto2').checked = !!(p && p.version);
+    msg('mRegistro', err ? mensajeRegistro(err) : '', err ? 'err' : '');
+    vista('vRegistro');
+  }
+  function mensajeRegistro(e) {
+    if (/apodo_ocupado/.test(e.message)) return 'Ese apodo ya es de otra cuenta. Elige otro.';
+    return e.message || 'No se pudo crear la cuenta.';
+  }
+  $('fRegistro').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var nick = $('nick2').value.trim();
+    if (!nickValido(nick)) return msg('mRegistro', 'El apodo debe tener de 2 a 18 caracteres (sin < ni >).', 'err');
+    if (!$('acepto2').checked) return msg('mRegistro', 'Necesitas aceptar el aviso de privacidad.', 'err');
+    $('bRegistrar').disabled = true; msg('mRegistro', 'Creando tu cuenta…');
+    registrar(nick, VERSION_AVISO).then(listo).catch(function (e) { msg('mRegistro', mensajeRegistro(e), 'err'); })
+      .then(function () { $('bRegistrar').disabled = false; });
+  });
+  $('bCancelar').addEventListener('click', function () { salir(); });
+
+  var AVISO_DISP = {
+    de_otra_cuenta: 'Este dispositivo ya está ligado a otra cuenta: tus partidas de aquí con sesión sí cuentan, pero su historial anterior se queda en la otra cuenta.',
+    secreto_invalido: 'No pudimos comprobar este dispositivo, así que su historial anterior no se ligó. Lo que juegues con sesión sí cuenta.'
+  };
+  function listo(r) {
+    setPend(null);
+    var s = C.leerSesion() || {};
+    s.nickname = r && r.nickname; C.guardarSesion(s);
+    try { sessionStorage.setItem('isac_aviso_disp', (r && r.dispositivo) || ''); } catch (e) {}
+    return perfil();
+  }
+  function perfil() {
+    var s = C.leerSesion() || {};
+    return C.rpc('isac_mi_perfil', {}, true).then(function (d) {
+      if (!d) return despuesDeEntrar();
+      pintar(d, s);
+    }).catch(function (e) {
+      if (e.status === 401) { C.guardarSesion(null); return inicio(); }
+      vista('vPerfil'); msg('mPerfil', 'No se pudieron cargar tus estadísticas (' + e.message + ').', 'err');
+    });
+  }
+  function kpi(box, v, t) { var c = el('div', 'kpi'); c.appendChild(el('b', '', v)); c.appendChild(el('span', '', t)); box.appendChild(c); }
+  function pintar(d, s) {
+    $('titulo').textContent = '👤 ' + (s.nickname || 'Mi perfil');
+    $('sub').textContent = 'Tus estadísticas en todos tus dispositivos.';
+    $('pNick').textContent = s.nickname || '';
+    $('pCorreo').textContent = s.email ? s.email + ' (solo tú lo ves)' : '';
+    $('pDesde').textContent = d.primer_dia ? 'Jugando desde el ' + new Date(d.primer_dia + 'T12:00:00Z').toLocaleDateString('es-MX', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) + '.' : 'Todavía no completas un reto: ¡empieza hoy tu racha!';
+    var av = ''; try { av = sessionStorage.getItem('isac_aviso_disp') || ''; } catch (e) {}
+    msg('mPerfil', AVISO_DISP[av] || '', AVISO_DISP[av] ? 'err' : '');
+    var k = $('kpis'); k.innerHTML = '';
+    kpi(k, '🔥 ' + fmt(d.racha), 'Racha actual (días seguidos)');
+    kpi(k, fmt(d.mejor_racha), 'Mejor racha');
+    kpi(k, fmt(d.dias_jugados), 'Días jugados');
+    kpi(k, fmt(d.scores), 'Scores en rankings');
+    kpi(k, fmt(d.top10), 'Veces en el top 10');
+    kpi(k, fmt(d.podios), 'Podios (top 3)');
+    // mapa de calor: 26 semanas terminando hoy (columnas de domingo a sábado)
+    var h = $('heat'); h.innerHTML = '';
+    var on = {}; (d.dias || []).forEach(function (x) { on[x] = 1; });
+    var hoy = d.hoy || hoyCdmx(), fin = new Date(hoy + 'T12:00:00Z');
+    var ini = new Date(fin); ini.setUTCDate(ini.getUTCDate() - 7 * 25 - fin.getUTCDay());
+    for (var t = new Date(ini), fs = new Date(fin); t.getTime() <= fs.getTime() + 6 * 864e5; t.setUTCDate(t.getUTCDate() + 1)) {
+      var key = t.toISOString().slice(0, 10), c = el('i');
+      if (key > hoy) c.className = 'fut';
+      else { if (on[key]) c.className = 'on'; if (key === hoy) c.className += ' hoy'; c.title = key + (on[key] ? ' · jugaste' : ''); }
+      h.appendChild(c);
+      if (t.getUTCDay() === 6 && key >= hoy) break;
+    }
+    var pj = d.por_juego || [], tb = $('porJuego'); tb.innerHTML = '';
+    var cols = [['Juego'], ['Partidas', 1], ['Mejor', 1], ['Prom.', 1], ['Top 10 (mejor)', 1]];
+    var tr = el('tr'); cols.forEach(function (c) { tr.appendChild(el('th', c[1] ? 'n' : '', c[0])); });
+    var th = el('thead'); th.appendChild(tr); tb.appendChild(th);
+    var body = el('tbody');
+    if (!pj.length) { var r0 = el('tr'), td = el('td', '', 'Aún no guardas scores. Al terminar un reto, guárdalo en el ranking.'); td.colSpan = 5; r0.appendChild(td); body.appendChild(r0); }
+    pj.forEach(function (r) {
+      var row = el('tr');
+      row.appendChild(el('td', '', (EMOJI[r.game_id] || '🎮') + ' ' + (NOMBRES[r.game_id] || r.game_id)));
+      [fmt(r.partidas), fmt(r.mejor), fmt(r.promedio), fmt(r.top10) + ' · ' + (r.mejor_lugar ? '#' + r.mejor_lugar : '—')].forEach(function (v) { row.appendChild(el('td', 'n', v)); });
+      body.appendChild(row);
+    });
+    tb.appendChild(body);
+    var dep = d.por_deporte || [], box = $('porDep'); box.innerHTML = '';
+    $('secDep').hidden = !dep.length;
+    var tot = dep.reduce(function (a, x) { return a + (x.n || 0); }, 0) || 1;
+    dep.forEach(function (x) {
+      var b = el('div', 'bar'); b.appendChild(el('span', '', DEP[x.sport] || x.sport));
+      var trk = el('div', 'track'), f = el('div', 'fill'); f.style.width = (100 * x.n / tot) + '%'; trk.appendChild(f); b.appendChild(trk);
+      b.appendChild(el('span', 'v', fmt(x.n))); box.appendChild(b);
+    });
+    $('pDisp').textContent = 'Dispositivos ligados: ' + fmt(d.dispositivos) + '. En cada celular o computadora donde entres, tu racha y tus scores se suman aquí.';
+    vista('vPerfil');
+  }
+
+  function salir() {
+    var s = C.leerSesion();
+    C.guardarSesion(null); setPend(null);
+    try { sessionStorage.removeItem('isac_aviso_disp'); } catch (e) {}
+    if (s && s.access_token) authFetch('logout', null, s.access_token).catch(function () {});
+    $('titulo').textContent = 'Mi perfil';
+    vista('vCorreo'); msg('mCorreo', 'Cerraste sesión en este dispositivo.', 'ok');
+  }
+  $('bSalir').addEventListener('click', salir);
+  $('bBorrar').addEventListener('click', function () {
+    if (!confirm('¿Borrar tu cuenta? Se elimina tu correo y se libera tu apodo. Tus scores ya publicados se quedan en los rankings, sin correo. No se puede deshacer.')) return;
+    $('bBorrar').disabled = true;
+    C.rpc('isac_cuenta_borrar', {}, true).then(function () {
+      C.guardarSesion(null); setPend(null);
+      $('titulo').textContent = 'Mi perfil';
+      vista('vCorreo'); msg('mCorreo', 'Tu cuenta se borró. Puedes seguir jugando sin cuenta.', 'ok');
+    }).catch(function (e) { msg('mPerfil', 'No se pudo borrar (' + e.message + ').', 'err'); })
+      .then(function () { $('bBorrar').disabled = false; });
+  });
+
+  /* --- arranque: enlace mágico (#access_token=...), sesión guardada o formulario --- */
+  function inicio() {
+    var hash = location.hash.replace(/^#/, ''), q = {};
+    hash.split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
+    if (hash) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (q.access_token && q.refresh_token) {
+      guardarTokens(q);
+      return despuesDeEntrar();
+    }
+    var p = pend();
+    $('nick1').value = (localStorage.getItem('isac_player_nickname') || '').trim();
+    if ((q.error || q.error_code) && !C.leerSesion()) {   // con sesión, un enlace viejo no importa: va al perfil
+      vista(p ? 'vCodigo' : 'vCorreo');
+      var t = /expired/i.test(q.error_code || q.error_description || '') ? 'El enlace ya venció o ya se usó. ' + (p ? 'Escribe el código o pide otro.' : 'Pide otro código.') : 'No se pudo entrar con el enlace (' + (q.error_description || q.error) + ').';
+      if (p) { $('tCodigo').textContent = 'Correo: ' + p.email; msg('mCodigo', t, 'err'); } else msg('mCorreo', t, 'err');
+      return;
+    }
+    if (C.leerSesion()) return C.sesion().then(function (s) { return s ? despuesDeEntrar() : inicio(); });
+    if (p && Date.now() - p.t < 3600e3) { $('email').value = p.email; $('nick1').value = p.nick || $('nick1').value; $('acepto').checked = true; return mostrarCodigo(p.email); }
+    vista('vCorreo');
+  }
+  inicio();
+})();
+</script>
+</body>
+</html>
