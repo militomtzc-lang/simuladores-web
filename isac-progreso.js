@@ -491,7 +491,7 @@
      - En pantallas de 600 px o menos carga isac-app.js (barra fija, dock, menú ⋯ y tarjeta de resultado) y el
        adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
      Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
-  var VERSION = 'v2026-12-02b';
+  var VERSION = 'v2026-12-02a';
   var APP_JUEGOS = ['krillion', 'connections'];   // juegos con adaptador (etapa 1)
   function tactil() {
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
@@ -542,7 +542,7 @@
         f.appendChild(s);
         /* App instalada (PWA): su almacenamiento es aparte del de Safari, así que la sesión abierta allá no llega y,
            con CUENTAS_ACTIVAS = false, el botón de cuenta del hub quedaría oculto. Aquí se muestra siempre.
-           En la app se entra con el código de 6 dígitos del correo (el enlace abre Safari y deja la sesión allá). */
+           Sin SMTP propio se entra pegando el enlace del correo en perfil.html. */
         var b = document.getElementById('cuentaBtn');
         var pwa = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
         if (b && b.hidden && pwa) b.hidden = false;
