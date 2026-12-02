@@ -108,7 +108,7 @@
       </div>
       <div class="msg" id="mCodigo" aria-live="polite"></div>
     </form>
-    <p class="nota">¿No llega? Revisa spam o promociones. El código vence en 1 hora. Si instalaste ISAC GAMES como app, escribe aquí el código en lugar de tocar el enlace. Si el correo no trae código, mantén presionado el enlace, elige «Copiar enlace» y pégalo aquí.</p>
+    <p class="nota">¿No llega? Revisa spam o promociones. El código vence en 1 hora. Si instalaste ISAC GAMES como app, <b>no toques el enlace</b>: se abre en Safari, se gasta al abrirlo y la sesión se queda en Safari, no en la app. Escribe aquí el código de 6 dígitos del correo.</p>
   </section>
 
   <!-- 3) completar registro (ya con sesión, sin cuenta) -->
@@ -278,8 +278,11 @@
     authFetch('verify', cuerpo).then(function (j) {
       guardarTokens(j, p);
       return despuesDeEntrar();
-    }).catch(function (e) { msg('mCodigo', errAuth(e), 'err'); })
-      .then(function () { $('bEntrar').disabled = false; });
+    }).catch(function (e) {
+      /* el enlace solo sirve una vez: si ya se abrió (o se previsualizó), Supabase responde otp_expired */
+      var usado = enlace && (e.code === 'otp_expired' || e.status === 403 || /expired|invalid/i.test(e.message));
+      msg('mCodigo', usado ? 'Ese enlace ya se usó o venció: cada enlace sirve una sola vez y se gasta al abrirlo. Pide otro correo y escribe su código.' : errAuth(e), 'err');
+    }).then(function () { $('bEntrar').disabled = false; });
   });
 
   /* --- con sesión: registrar/ligar y mostrar perfil --- */

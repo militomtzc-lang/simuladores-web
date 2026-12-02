@@ -6,7 +6,8 @@
      «Cómo jugar» (mismo texto, armado con la skin del día).
    - Resultado: tarjeta de una pantalla (puntos, Compartir, guardar score, los 3 mejores y tu posición) y las
      jugadas con sus bombas posibles en la pestaña «Jugadas».
-   Solo envuelve renderSummary: el motor, el reloj y el puntaje no cambian. */
+   Solo envuelve renderSummary: el motor, el reloj y el puntaje no cambian.
+   Historial: v2026-12-02a cancha de fondo en toda la pantalla; v2026-12-02b teclado abierto más compacto y encuadre de MLB. */
 (function () {
   var APP = window.ISAC_APP;
   if (!APP) return;
