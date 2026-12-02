@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ISAC GAMES · Aviso de privacidad</title>
+<meta name="theme-color" content="#00593f">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --green: #00593f; --green-soft: #e6f2ee; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569; --border: #e2e8f0; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Sora', system-ui, -apple-system, sans-serif; line-height: 1.55; padding-bottom: env(safe-area-inset-bottom); }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  a.back { display: inline-flex; align-items: center; min-height: 44px; font-size: .85rem; font-weight: 700; color: var(--green); text-decoration: none; background: var(--green-soft); padding: 0 .9rem; border-radius: 999px; }
+  h1 { color: var(--green); font-size: 1.6rem; margin: 16px 0 4px; line-height: 1.15; }
+  h2 { color: var(--green); font-size: 1.02rem; margin: 22px 0 6px; }
+  p, li { font-size: .92rem; }
+  ul { padding-left: 1.2em; margin: 6px 0; }
+  li { margin: 4px 0; }
+  .meta { color: var(--muted); font-size: .8rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 4px 18px 16px; margin-top: 12px; }
+  a { color: var(--green); font-weight: 700; }
+  @media (min-width: 640px) { h1 { font-size: 2rem; } }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Hub ISAC Games</a>
+  <h1>Aviso de privacidad</h1>
+  <p class="meta">Versión v1-2026-12 · vigente desde el 1 de diciembre de 2026</p>
+
+  <div class="card">
+    <h2>Quién es responsable</h2>
+    <p>ISAC GAMES es un proyecto académico y sin fines de lucro del laboratorio ISAC (ITAM Sports Analytics Conference) del Instituto Tecnológico Autónomo de México (ITAM). El laboratorio ISAC es responsable de los datos que se describen aquí.</p>
+
+    <h2>Jugar sin cuenta</h2>
+    <p>Puedes jugar sin dar ningún dato personal. Para los rankings y la racha usamos un identificador aleatorio guardado en tu navegador y el apodo que tú elijas. Para mejorar los juegos contamos visitas y partidas de forma anónima. Si tu navegador tiene activado “Do Not Track” o “Global Privacy Control”, no registramos visitas ni partidas.</p>
+
+    <h2>Qué guardamos si creas una cuenta (opcional)</h2>
+    <ul>
+      <li><b>Tu correo electrónico</b>, solo para dejarte entrar sin contraseña (te mandamos un enlace o un código) y, si ganas un premio, para contactarte.</li>
+      <li><b>Tu apodo</b>, que queda reservado para tu cuenta y es lo único que aparece en los rankings.</li>
+      <li>La fecha en que te registraste y la versión de este aviso que aceptaste.</li>
+      <li>Los dispositivos (identificadores aleatorios) donde entras, para sumar tu racha y tus scores.</li>
+      <li>Tus partidas: scores, días jugados y deporte de cada reto, como ya se guardan para cualquier jugador.</li>
+    </ul>
+    <p>No pedimos contraseña, nombre real, teléfono ni ubicación.</p>
+
+    <h2>Para qué los usamos</h2>
+    <ul>
+      <li>Identificar tu cuenta y mostrarte tu perfil: racha, días jugados y estadísticas por juego.</li>
+      <li>Reservar tu apodo para que nadie más lo use en los rankings.</li>
+      <li>Estadísticas internas y agregadas del laboratorio (registros por día, jugadores activos, retención) para mejorar los juegos.</li>
+      <li>Contactarte solo si ganas un premio o si hay un cambio importante en este aviso.</li>
+    </ul>
+    <p>No vendemos, rentamos ni compartimos tus datos, ni los usamos para publicidad.</p>
+
+    <h2>Quién los ve y dónde se guardan</h2>
+    <ul>
+      <li>Tu correo <b>nunca</b> aparece en rankings, perfiles públicos ni en la página. Solo tú lo ves en tu perfil.</li>
+      <li>El equipo del laboratorio ve estadísticas agregadas y la lista de apodos; los correos aparecen ocultos (p. ej. <i>a•••@itam.mx</i>) y solo se consulta uno completo con una clave privada para contactar a un ganador.</li>
+      <li>Los datos se guardan en Supabase, el servicio de base de datos del proyecto, en servidores de Estados Unidos. Para entregarte el correo con tu código usamos un servicio de envío de correo que solo recibe tu dirección y el mensaje.</li>
+      <li>Supabase registra en sus bitácoras técnicas la dirección IP de cada conexión; nosotros no la guardamos en nuestras tablas.</li>
+    </ul>
+
+    <h2>Cuánto tiempo los guardamos</h2>
+    <p>Mientras tengas tu cuenta. Si la borras, se eliminan tu correo y la liga con tus dispositivos, y tu apodo queda libre. Los scores ya publicados en los rankings de cada día se conservan, sin ligarse a ningún correo.</p>
+
+    <h2>Tus derechos (ARCO)</h2>
+    <p>Tienes derecho a acceder, rectificar y cancelar tus datos, y a oponerte a su uso:</p>
+    <ul>
+      <li><b>Acceso:</b> en <a href="perfil.html">Mi perfil</a> ves tu correo, tu apodo y tus estadísticas.</li>
+      <li><b>Cancelación:</b> en <a href="perfil.html">Mi perfil</a> → “Borrar mi cuenta”, al instante.</li>
+      <li><b>Rectificación u oposición</b> (por ejemplo, cambiar tu apodo): <span id="contacto">escríbele al laboratorio ISAC del ITAM desde el correo de tu cuenta</span>.</li>
+    </ul>
+    <p>También puedes retirar tu consentimiento en cualquier momento borrando tu cuenta; puedes seguir jugando sin ella.</p>
+
+    <h2>Cambios a este aviso</h2>
+    <p>Si cambiamos este aviso, actualizaremos la versión y la fecha de arriba y, si el cambio es importante, te lo pediremos aceptar de nuevo al entrar.</p>
+  </div>
+</main>
+<script>
+/* Correo de contacto para solicitudes ARCO: ponlo aquí (p. ej. 'isac@...'); vacío = texto genérico */
+(function () {
+  var CONTACTO = '';
+  if (!CONTACTO) return;
+  var s = document.getElementById('contacto');
+  s.textContent = 'escríbenos a ';
+  var a = document.createElement('a'); a.href = 'mailto:' + CONTACTO; a.textContent = CONTACTO;
+  s.appendChild(a); s.appendChild(document.createTextNode(' desde el correo de tu cuenta'));
+})();
+</script>
+</body>
+</html>
