@@ -7,7 +7,8 @@
    - Resultado: tarjeta de una pantalla (puntos, Compartir, guardar score, los 3 mejores y tu posición) y las
      jugadas con sus bombas posibles en la pestaña «Jugadas».
    Solo envuelve renderSummary: el motor, el reloj y el puntaje no cambian.
-   Historial: v2026-12-02a cancha de fondo en toda la pantalla; v2026-12-02b teclado abierto más compacto y encuadre de MLB. */
+   Historial: v2026-12-02a cancha de fondo en toda la pantalla; v2026-12-02b teclado abierto más compacto y encuadre de MLB;
+   v2026-12-02c teclado ISAC (alto fijo) durante el drive, con opción en ⋯ de volver al del iPhone. */
 (function () {
   var APP = window.ISAC_APP;
   if (!APP) return;
@@ -18,7 +19,7 @@
      original sobre el mar. Las 4 piezas comparten la misma celda de la cuadrícula: la escena ocupa todas las filas.
      El DIBUJO (svg) se acomoda en el hueco libre entre la pregunta y el dock (--ia-ksvgt / --ia-ksvgb, medidos en JS):
      así la cámara del juego encuadra la jugada completa y nada queda tapado; el resto lleva el fondo verde del juego. */
-  body.ia-krillion.kr-imm .wrapper { top: calc(var(--kvt, 0px) + var(--ia-top, 44px)) !important; height: calc(var(--kvh, 100dvh) - var(--ia-top, 44px)) !important;
+  body.ia-krillion.kr-imm .wrapper { top: calc(var(--kvt, 0px) + var(--ia-top, 44px)) !important; height: calc(var(--kvh, 100dvh) - var(--ia-top, 44px) - var(--ia-tec, 0px)) !important;
     max-width: 600px !important; padding: 0 !important; gap: 0 !important; grid-template-rows: auto auto minmax(0, 1fr) auto !important;
     grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: none !important; }
   body.ia-krillion.kr-imm .play-area { grid-area: 1 / 1 / -1 / 2 !important; z-index: auto; }
@@ -34,6 +35,8 @@
   body.ia-krillion.kr-imm .k-prompt.wait { opacity: .7; }
   body.ia-krillion.kr-imm .k-dock { grid-area: 4 / 1 / 5 / 2 !important; z-index: 3; margin: 0 8px max(8px, env(safe-area-inset-bottom)); align-self: end;
     background: rgba(255, 255, 255, .9); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  /* con el teclado ISAC abajo, el dock se pega a él (el teclado ya deja el margen del borde del iPhone) */
+  body.ia-krillion.kr-imm.ia-tec-on .k-dock { margin-bottom: 6px; }
   /* el aviso de cada jugada sale justo arriba del dock (no tapa la animación) */
   body.ia-krillion.kr-imm .toast-bar { top: auto !important; bottom: calc(var(--ia-ksvgb, 96px) + 6px); }
   /* teclado abierto (poco alto), v2026-12-02b: todo lo que no es cancha se encoge para que la cancha quede grande.
@@ -143,6 +146,12 @@
         new MutationObserver(encuadre).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
         new MutationObserver(encuadre).observe(document.body, { attributes: true, attributeFilter: ['class'] });
       }
+      /* teclado ISAC (v2026-12-02c): visible mientras dura el drive (jugando o viendo la jugada), para que la pantalla
+         no cambie de alto entre jugadas. Escribe en el mismo #answer-input; Enviar = Enter del juego. */
+      var campo = document.getElementById('answer-input');
+      if (app.teclado && campo) app.teclado({ input: campo, activo: function () {
+        return document.body.classList.contains('kr-imm') && listo() && (st.phase === 'play' || st.phase === 'result');
+      } });
       if (listo()) renderAll();   // si el juego ya pintó antes de cargar la capa
     }
   });

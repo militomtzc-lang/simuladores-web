@@ -11,6 +11,10 @@
    - Tarjeta de resultado en una pantalla: la tarjeta del juego (#summary-card) se muestra encima del tablero con
      pestañas: "Resultado" (puntos, Compartir, guardar score, los 3 mejores y TU posición) y otra de detalles.
    - Si faltan las anclas del adaptador, no hace nada (el juego se ve como hoy) y lo avisa en consola.
+   - Teclado ISAC (v2026-12-02c, experimento de la etapa 6): en aparatos táctiles, el adaptador que lo pide
+     (APP.teclado) cambia el teclado del iPhone por uno propio de alto fijo (--ia-tec), así la pantalla no brinca
+     y queda más espacio para el tablero. Las teclas escriben en el MISMO campo del juego (input + Enter), así
+     que la lógica y el puntaje no cambian. En el menú ⋯ se cambia entre «ISAC» e «iPhone» (localStorage isac_teclado).
    Reglas, puntajes y partidas guardadas NO cambian: solo se reacomoda lo que ya existe. */
 (function () {
   if (window.ISAC_APP) return;
@@ -114,6 +118,21 @@
   body.ia-on #summary-card .ia-cuerpo.apretado .emoji-recap { font-size: .9rem; line-height: 1.05; }
   body.ia-on #summary-card .ia-cuerpo.apretado .ia-rank li { min-height: 26px; padding: 3px 8px; }
   @media (prefers-reduced-motion: reduce) { body.ia-on #summary-card:not(.hidden), .ia-menu, .ia-velo { animation: none; transition: none; } }
+  /* teclado ISAC */
+  .ia-tec { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-width: 600px; margin: 0 auto; box-sizing: border-box;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: #dfe7e3; border-top: 1px solid #c7d3cd;
+    display: none; flex-direction: column; gap: 7px; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .ia-tec.on { display: flex; }
+  .ia-tec .fila { display: flex; gap: 5px; justify-content: center; }
+  .ia-tec button { flex: 1 1 0; min-width: 0; height: 44px; border: 0; border-radius: 8px; background: #fff; color: #0f172a; padding: 0;
+    font: 600 19px/1 'Sora', system-ui, sans-serif; box-shadow: 0 1px 0 rgba(15, 23, 42, .28); -webkit-tap-highlight-color: transparent; }
+  .ia-tec button.esp { background: #b9c9c1; font-size: 14px; font-weight: 700; color: #00593f; flex-grow: 1.5; }
+  .ia-tec button.barra { flex-grow: 5; font-size: 13px; color: #64748b; }
+  .ia-tec button.ok { background: #00593f; color: #fff; flex-grow: 2; font-size: 15px; }
+  .ia-tec button.on { background: #00593f; color: #fff; transform: translateY(-2px); }
+  .ia-tec button.ok.on { background: #007554; }
+  input.ia-tec-campo { caret-color: transparent; }
+  input.ia-tec-campo:focus { outline: none; border-color: #00593f !important; box-shadow: 0 0 0 3px rgba(0, 117, 84, .18) !important; }
   `;
 
   var cfg = null, head, bar, info, menu, velo, bot, titB, titS, contB, contS;
@@ -173,14 +192,16 @@
       ['rank', '🏆', 'Ranking'],
       ['comp', '📤', 'Compartir']
     ];
+    if (tec) items.push(['tec', '⌨️', 'Teclado: ' + (modoTeclado() === 'isac' ? 'ISAC (cambiar al del iPhone)' : 'iPhone (cambiar al de ISAC)')]);
     menu.innerHTML = '<div class="ia-asa"></div>' + items.map(function (it) {
-      return '<button type="button" class="ia-item" data-k="' + it[0] + '"><span>' + it[1] + '</span>' + it[2] + '<i>' + (it[0] === 'comp' ? '' : '▾') + '</i></button>' +
+      return '<button type="button" class="ia-item" data-k="' + it[0] + '"><span>' + it[1] + '</span>' + it[2] + '<i>' + (it[0] === 'comp' || it[0] === 'tec' ? '' : '▾') + '</i></button>' +
         '<div class="ia-panel" data-p="' + it[0] + '"></div>';
     }).join('') + '<div class="ia-sello">ISAC GAMES ' + esc(VERSION) + '</div>';
     menu.querySelectorAll('.ia-item').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.k, p = menu.querySelector('.ia-panel[data-p="' + k + '"]');
         if (k === 'comp') { compartir(); return; }
+        if (k === 'tec') { cambiarTeclado(); return; }
         var abierto = p.classList.contains('on');
         menu.querySelectorAll('.ia-panel').forEach(function (x) { x.classList.remove('on'); });
         if (abierto) return;
@@ -372,7 +393,84 @@
     listo();
   }
 
-  var API = { version: VERSION, registrar: registrar, resultado: resultado, refrescar: function () { tick(); }, medir: medir, esc: esc, fechaCorta: fechaCorta };
+  /* ---------- teclado ISAC ----------
+     opts: { input: <input> del juego, activo: fn() -> true cuando el teclado debe verse }.
+     Solo en táctil. Modo «iphone» (menú ⋯) = el campo vuelve a abrir el teclado del sistema, como antes. */
+  var tec = null;
+  var LETRAS = ['qwertyuiop', 'asdfghjklñ', '#zxcvbnm<', '_>'], NUMEROS = ['1234567890', "-'.&/", '#<', '_>'];
+  function modoTeclado() { try { return localStorage.getItem('isac_teclado') === 'iphone' ? 'iphone' : 'isac'; } catch (e) { return 'isac'; } }
+  function teclado(opts) {
+    if (tec || !opts || !opts.input) return;
+    if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
+    var inp = opts.input, caja = el('div', { class: 'ia-tec', role: 'group', 'aria-label': 'Teclado' }), capa = 'abc', repT = 0, repI = 0;
+    document.body.appendChild(caja);
+    tec = { opts: opts, caja: caja, aplicar: aplicar };
+    function pintar() {
+      var filas = capa === 'abc' ? LETRAS : NUMEROS;
+      caja.innerHTML = filas.map(function (f) {
+        var t = (f === '_>' ? ['_', '>'] : f.split('')).map(function (c) {
+          if (c === '#') return '<button type="button" class="esp" data-k="capa">' + (capa === 'abc' ? '123' : 'ABC') + '</button>';
+          if (c === '<') return '<button type="button" class="esp" data-k="borrar" aria-label="Borrar">⌫</button>';
+          if (c === '_') return '<button type="button" class="barra" data-k=" ">espacio</button>';
+          if (c === '>') return '<button type="button" class="ok" data-k="enter">Enviar</button>';
+          return '<button type="button" data-k="' + c + '">' + c + '</button>';
+        }).join('');
+        return '<div class="fila">' + t + '</div>';
+      }).join('');
+    }
+    function escribir(k) {
+      var v = inp.value, max = inp.maxLength > 0 ? inp.maxLength : 200;
+      if (k === 'borrar') v = v.slice(0, -1);
+      else if (v.length < max) {
+        if (k === ' ' && (!v || / $/.test(v))) return;
+        /* mayúscula al empezar cada palabra (nombres), como el teclado del iPhone */
+        v += (!v || / $/.test(v)) ? k.toUpperCase() : k;
+      }
+      if (v === inp.value) return;
+      inp.value = v;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function tecla(b) {
+      var k = b.dataset.k;
+      if (k === 'capa') { capa = capa === 'abc' ? '123' : 'abc'; pintar(); return; }
+      if (k === 'enter') { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); return; }
+      escribir(k);
+    }
+    function soltar() { clearTimeout(repT); clearInterval(repI); repT = repI = 0; caja.querySelectorAll('button.on').forEach(function (x) { x.classList.remove('on'); }); }
+    /* pointerdown (no click): responde al instante, no le quita el foco al campo y no hace zoom por doble toque */
+    caja.addEventListener('pointerdown', function (e) {
+      var b = e.target.closest && e.target.closest('button');
+      e.preventDefault();
+      if (!b) return;
+      soltar(); b.classList.add('on'); tecla(b);
+      if (b.dataset.k === 'borrar') repT = setTimeout(function () { repI = setInterval(function () { escribir('borrar'); }, 70); }, 420);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { caja.addEventListener(ev, soltar); });
+    function aplicar() {
+      var isac = modoTeclado() === 'isac';
+      if (isac) { inp.setAttribute('inputmode', 'none'); inp.readOnly = true; inp.classList.add('ia-tec-campo'); }
+      else { inp.removeAttribute('inputmode'); inp.readOnly = false; inp.classList.remove('ia-tec-campo'); }
+      var ver = isac && !!opts.activo();
+      if (caja.classList.contains('on') !== ver) { caja.classList.toggle('on', ver); document.body.classList.toggle('ia-tec-on', ver); }
+      setVar('--ia-tec', (ver ? Math.round(caja.getBoundingClientRect().height) : 0) + 'px');
+    }
+    pintar(); aplicar();
+    setInterval(aplicar, 250);
+    if (window.ResizeObserver) new ResizeObserver(aplicar).observe(caja);
+  }
+  function cambiarTeclado() {
+    var nuevo = modoTeclado() === 'isac' ? 'iphone' : 'isac';
+    try { localStorage.setItem('isac_teclado', nuevo); } catch (e) {}
+    if (tec) {
+      tec.aplicar();
+      /* al volver al del iPhone, el toque del menú lo abre de una vez */
+      if (nuevo === 'iphone' && tec.opts.activo()) { try { tec.opts.input.focus(); } catch (e) {} }
+    }
+    cerrarMenu();
+    try { if (typeof window.showToast === 'function') window.showToast(nuevo === 'isac' ? 'Teclado ISAC activado' : 'Teclado del iPhone activado', 'ok'); } catch (e) {}
+  }
+
+  var API = { version: VERSION, registrar: registrar, resultado: resultado, refrescar: function () { tick(); }, medir: medir, esc: esc, fechaCorta: fechaCorta, teclado: teclado };
   window.ISAC_APP = API;
 
   /* carga el adaptador del juego */
