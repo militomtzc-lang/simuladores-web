@@ -43,9 +43,12 @@
   // ciclo de 6 días: deporte de [grid, krillion, connections, missing-xi] (fase 2: MLB, NFL, fútbol y NBA)
   const CAL_CICLO = [["nba","fut","mlb","nfl"],["mlb","nba","nfl","fut"],["fut","mlb","nba","nfl"],["nba","nfl","fut","mlb"],["nfl","nba","mlb","fut"],["fut","nfl","nba","mlb"]];
   const CAL_ADIVINA = ["fut","multi","nba","mlb","fut","nfl"];
+  // Franchise Guesser (fase 3): un deporte por día; "nhl" no tiene sección y va en Multideporte; "multi" = todas las ligas
+  const CAL_FRANCHISE = ["mlb","nfl","fut","nba","nhl","multi"];
   function deporteCalendario(id, fecha) {
     const i = ((Math.round((Date.parse(fecha + 'T00:00:00Z') - CAL_INICIO) / 86400000) % 6) + 6) % 6;
     if (id === 'adivina') return CAL_ADIVINA[i];
+    if (id === 'franchise-guesser') return CAL_FRANCHISE[i];
     const j = ['grid','krillion','connections','missing-xi'].indexOf(id);
     if (j >= 0) return CAL_CICLO[i][j];
     return 'multi';
