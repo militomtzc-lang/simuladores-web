@@ -125,6 +125,15 @@
   .streak li .p { width: 2.2em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .streak li .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .streak li .r { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .streak-cta { font-size: .82rem; font-weight: 700; color: var(--green); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+  .streak-cta:hover { text-decoration: underline; }
+  .streak-cta[hidden] { display: none; }
+  /* cuenta (perfil.html): botón de la barra superior */
+  .cuenta-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 11em; padding: 0 14px; border-radius: 999px;
+    background: var(--green-soft); color: var(--green); font-weight: 700; font-size: .82rem; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cuenta-btn:hover { background: #d3e9e1; }
+  .cuenta-btn[hidden] { display: none; }
+  @media (max-width: 520px) { .brand-sub { display: none; } .cuenta-btn { margin-left: auto; } }
 
   /* Notas con stickers repartidos por la página */
   .notes { display: grid; gap: 14px; grid-template-columns: 1fr; margin-top: 28px; }
@@ -170,6 +179,7 @@
     <span class="brand-text" id="brandText">ISAC GAMES</span>
     <span class="brand-games" id="brandGames">GAMES</span>
     <span class="brand-sub">ITAM Sports Analytics Conference</span>
+    <a class="cuenta-btn" id="cuentaBtn" href="perfil.html">👤 Entrar</a>
   </div>
 </header>
 
@@ -188,6 +198,7 @@
       <span class="streak-num" id="streakNum">🔥 0</span>
       <span class="streak-txt" id="streakTxt">Completa al menos un reto de hoy para empezar tu racha.</span>
     </div>
+    <a class="streak-cta" id="streakCta" href="perfil.html" hidden>✉️ Crea tu cuenta con tu correo (opcional) para guardar tu racha y tus scores en todos tus dispositivos →</a>
     <details id="streakRank">
       <summary>Ranking de rachas</summary>
       <ol id="streakList"><li><span class="n">Cargando…</span></li></ol>
@@ -225,6 +236,7 @@
   <img data-st="vibecodeando" alt="" hidden>
   <span>Ranking diario en cada juego · ISAC, ITAM Sports Analytics Conference</span>
   <a class="foot-link" href="rotacion.html">📅 Rotación de la semana</a>
+  <a class="foot-link" href="privacidad.html">🔒 Aviso de privacidad</a>
   <button class="install" id="installBtn" type="button">📲 Instalar ISAC GAMES como app</button>
   <p class="install-hint" id="installHint">📲 Para tenerlo como app en tu iPhone: toca <b>Compartir</b> (el cuadro con flecha) y luego <b>Agregar a inicio</b>.</p>
   <p class="legal">Proyecto académico y sin fines de lucro del laboratorio ISAC (ITAM). No vendemos ni comercializamos datos.
@@ -232,7 +244,8 @@
     nflverse, Wikidata (CC0), FiveThirtyEight (CC BY 4.0), StatsBomb Open Data (alineaciones de fútbol; datos de StatsBomb)
     y otras fuentes abiertas. Las marcas, equipos y ligas pertenecen a sus dueños; ISAC no está afiliado a ellos.</p>
   <p class="legal">Privacidad: para mejorar los juegos contamos visitas y partidas de forma anónima, con un identificador aleatorio
-    guardado en tu navegador y el apodo que tú elijas para los rankings. No guardamos tu IP, correo ni otros datos personales.
+    guardado en tu navegador y el apodo que tú elijas para los rankings. No guardamos tu IP. Si creas una cuenta (opcional), tu correo
+    solo sirve para entrar sin contraseña y nunca aparece en los rankings; detalles en el aviso de privacidad.
     Si tu navegador tiene activado "Do Not Track" o "Global Privacy Control", no registramos nada.</p>
 </footer>
 
@@ -354,6 +367,20 @@ function pintarRacha() {
   });
 }
 pintarRacha();
+
+/* Cuenta: botón de la barra (👤 apodo si hay sesión) e invitación a registrarse junto a la racha.
+   CUENTAS_ACTIVAS = false oculta ambos (perfil.html sigue funcionando directo): se pone en true cuando el
+   correo de Supabase (SMTP propio) ya esté configurado. Con sesión abierta el botón siempre se ve. */
+const CUENTAS_ACTIVAS = false;
+(function cuentaUI() {
+  const s = P && P.cuenta && P.cuenta.leerSesion();
+  const btn = document.getElementById('cuentaBtn');
+  btn.hidden = !CUENTAS_ACTIVAS && !s;
+  if (s && s.nickname) { btn.textContent = '👤 ' + s.nickname; btn.title = 'Mi perfil'; }
+  else if (s) btn.textContent = '👤 Mi perfil';
+  const cta = document.getElementById('streakCta');
+  if (cta) cta.hidden = !!s || !CUENTAS_ACTIVAS;
+})();
 
 /* Stickers: si un archivo no existe, el <img> se quita sin dejar huecos */
 document.querySelectorAll('img[data-st]').forEach(img => {
