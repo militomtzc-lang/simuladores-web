@@ -15,6 +15,7 @@
      (APP.teclado) cambia el teclado del iPhone por uno propio de alto fijo (--ia-tec), así la pantalla no brinca
      y queda más espacio para el tablero. Las teclas escriben en el MISMO campo del juego (input + Enter), así
      que la lógica y el puntaje no cambian. En el menú ⋯ se cambia entre «ISAC» e «iPhone» (localStorage isac_teclado).
+   - v2026-12-02f: el adaptador puede nombrar otros ids del juego (tarjeta, fechas, bot, irHoy; Missing XI).
    Reglas, puntajes y partidas guardadas NO cambian: solo se reacomoda lo que ya existe. */
 (function () {
   if (window.ISAC_APP) return;
@@ -55,7 +56,8 @@
   .ia-cont small { font-size: 10px; font-weight: 700; color: #64748b; letter-spacing: .06em; white-space: nowrap; }
   .ia-info { display: none; max-width: 600px; margin: 0 auto; padding: 4px 12px 6px; font-size: 12.5px; line-height: 1.3; font-weight: 600; color: #00593f; text-align: center; }
   .ia-info.on { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
-  .ia-info.arch { color: #9a3412; }
+  .ia-info.arch { color: #9a3412; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.25; padding: 3px 10px 5px; text-align: left; }
+  .ia-info.arch button { flex: none; min-height: 30px; padding: 0 10px; font-size: 12px; }   /* v2026-12-02f: un renglón (más alto para el tablero) */
   .ia-info button { font: 700 12.5px 'Sora', system-ui, sans-serif; color: #fff; background: #00593f; border: 0; border-radius: 999px; min-height: 32px; padding: 0 12px; }
   /* menú ⋯ */
   .ia-velo { position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 42, .42); opacity: 0; pointer-events: none; transition: opacity .2s; }
@@ -159,8 +161,18 @@
     return n;
   }
 
+  /* v2026-12-02f: juegos cuya tarjeta de resultado no es #summary-card con .hidden (Missing XI: #summaryCard con
+     style.display). cfg.tarjeta = { id, visible: selector CSS de la tarjeta a la vista }: se copian las mismas reglas. */
+  function cssTarjeta() {
+    var t = cfg.tarjeta;
+    if (!t) return '';
+    var a = CSS.indexOf('/* tarjeta de resultado en una pantalla */'), b = CSS.indexOf('/* teclado ISAC */');
+    return CSS.slice(a, b).split('#summary-card:not(.hidden)').join(t.visible).split('#summary-card').join('#' + t.id);
+  }
+  function idDe(k, def) { return (cfg && cfg[k]) || def; }
+
   function construir() {
-    var st = el('style', { id: 'isac-app-css' }); st.textContent = CSS + (cfg.css || '');
+    var st = el('style', { id: 'isac-app-css' }); st.textContent = CSS + cssTarjeta() + (cfg.css || '');
     document.head.appendChild(st);
     head = el('div', { class: 'ia-head', id: 'ia-head' });
     bar = el('div', { class: 'ia-bar' },
@@ -216,7 +228,7 @@
   function cerrarMenu() { if (menu) { menu.classList.remove('on'); velo.classList.remove('on'); } }
 
   function panelArchivo(p) {
-    var sel = document.getElementById('date-select');
+    var sel = document.getElementById(idDe('fechas', 'date-select'));
     if (!sel) { p.textContent = 'Este juego no tiene archivo.'; return; }
     var hoy = P.hoy ? P.hoy() : '';
     p.innerHTML = '<p style="margin:0 0 8px;font-size:13px;color:#64748b;">Los días pasados se juegan sin sumar al ranking.</p><div class="ia-dias"></div>';
@@ -288,12 +300,12 @@
   var tabActual = 'res';
   function resultado(opts) {
     opts = opts || {};
-    var card = document.getElementById('summary-card');
-    if (!card || card.classList.contains('hidden')) return;
+    var card = document.getElementById(cfg.tarjeta ? cfg.tarjeta.id : 'summary-card');
+    if (!card || card.classList.contains('hidden') || card.style.display === 'none') return;
     if (card.querySelector(':scope > .ia-cuerpo')) return;   // ya acomodada (el juego no la volvió a pintar)
     var hijos = Array.prototype.slice.call(card.children), cuerpo = el('div', { class: 'ia-cuerpo' }), enRanking = false;
     hijos.forEach(function (h) {
-      if (h.classList.contains('board-header')) enRanking = true;   // de aquí en adelante: el ranking largo del juego
+      if (h.matches(opts.ranking || '.board-header')) enRanking = true;   // de aquí en adelante: el ranking largo del juego
       if (enRanking) h.setAttribute('data-ia-p', 'no');
       else if (opts.detalles && h.matches(opts.detalles)) h.setAttribute('data-ia-p', 'det');
       cuerpo.appendChild(h);
@@ -346,17 +358,17 @@
       poner(titS, deporte());
       var c = cfg.contador ? cfg.contador() : null;
       poner(contB, c ? String(c[0]) : ''); poner(contS, c ? String(c[1] || '') : '');
-      var img = document.getElementById('isacbot-img');
+      var img = document.getElementById(idDe('bot', 'isacbot-img'));
       if (img && !img.hidden && img.getAttribute('src')) { if (bot.getAttribute('src') !== img.src) bot.src = img.src; bot.hidden = false; }
       var arch = cfg.esArchivo && cfg.esArchivo(), txt = '', key;
-      if (arch) { txt = 'Modo archivo · ' + fechaCorta(cfg.fecha()) + ' · no suma al ranking'; key = 'a|' + txt; }
+      if (arch) { txt = 'Archivo · ' + fechaCorta(cfg.fecha()) + ' · no suma al ranking'; key = 'a|' + txt; }
       else { txt = (cfg.info && cfg.info()) || ''; key = 'i|' + txt; }
       if (info.dataset.k !== key) {
         info.dataset.k = key;
         info.className = 'ia-info' + (txt ? ' on' : '') + (arch ? ' arch' : '');
-        info.innerHTML = esc(txt) + (arch ? ' <button type="button">Ir a hoy</button>' : '');
+        info.innerHTML = arch ? '<span>' + esc(txt) + '</span><button type="button">Ir a hoy</button>' : esc(txt);
         var b = info.querySelector('button');
-        if (b) b.onclick = function () { try { window.goToday(); } catch (e) {} };
+        if (b) b.onclick = function () { try { if (cfg.irHoy) cfg.irHoy(); else window.goToday(); } catch (e) {} };
       }
     } catch (e) {}
     medir();
