@@ -1,4 +1,4 @@
-/* ISAC GAMES · adaptador de StatStrands para la capa de celular (hub/isac-app.js; v2026-12-03a).
+/* ISAC GAMES · adaptador de StatStrands para la capa de celular (hub/isac-app.js; v2026-12-03a; sin botón «Jugar» desde v2026-12-03b).
    Sin teclado: se juega trazando sobre el tablero. Orden de pantalla probado del género, con la identidad de ISAC:
    barra (palabras, pistas y tiempo) / tarjeta del tema del día / renglón «3 de 8 palabras» + 💡 Pista (con sus
    3 rayitas de carga) / palabra en curso / tablero 6×8 COMPLETO, que usa todo el alto que queda / dock abajo con
@@ -6,6 +6,8 @@
    su lista va en la pestaña «Palabras» del resultado. La nota de tildes y la explicación de las pistas pasan a
    ⋯ › Cómo jugar. El tablero nunca se deforma: las letras siguen siendo círculos y se achican juntas si no cabe.
    Arrastrar sobre el tablero no mueve la página.
+   v2026-12-03b: sin botón «Jugar» (pedido de Emilio): el reloj empieza con el primer toque al tablero. Ese toque
+   aprieta el mismo botón del juego (que pone el reloj a correr) y sigue de largo a la letra tocada.
    Solo envuelve renderAll; al cambiar el tamaño del tablero vuelve a llamar a drawAllLines del juego para los trazos
    (mismas reglas, mismo puntaje, misma partida guardada). */
 (function () {
@@ -42,7 +44,7 @@
   body.ia-strands .grid-wrap { order: 4; flex: 1 1 0; min-height: 0; max-width: none; width: 100%; margin: 0; display: flex; align-items: center; justify-content: center; }
   body.ia-strands .letter-grid { flex: none; width: var(--st-w, 100%); gap: var(--st-g, 6px); }
   body.ia-strands .tile { font-size: calc(var(--st-t, 40px) * .44); border-width: 1.5px; }
-  body.ia-strands #play-gate { inset: 0; }
+  body.ia-strands #play-gate { display: none !important; }
   /* 5) dock: Borrar trazo · Enviar palabra */
   body.ia-strands .board-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; max-width: 600px; margin: 0 auto; box-sizing: border-box;
     display: flex; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #e2e8f0;
@@ -155,6 +157,11 @@
           app.refrescar();   // contador y puntos al instante (no esperar al siguiente tick)
         } catch (e) { console.warn('[isac-app] strands', e); }
       };
+      /* sin botón «Jugar»: el primer toque al tablero aprieta el botón del juego (fase de captura: antes que la letra) */
+      document.getElementById('grid-wrap').addEventListener('pointerdown', function () {
+        var b = document.getElementById('play-btn');
+        if (b) b.click();
+      }, true);
       var bar = document.getElementById('live-bar');
       if (window.MutationObserver) new MutationObserver(ajustarBarra).observe(bar, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
       var r = 0, otra = function () { clearTimeout(r); r = setTimeout(function () { ajustarTablero(); ajustarBarra(); ajustarFila(); }, 40); };
