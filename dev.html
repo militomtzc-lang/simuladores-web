@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ISAC GAMES · Developers</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://jssdaxtpmonhilbyugsw.supabase.co; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --green: #00593f; --green-soft: #e6f2ee; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569; --border: #e2e8f0;
+          --ok: #166534; --ok-bg: #dcfce7; --warn: #92400e; --warn-bg: #fef3c7; --bad: #991b1b; --bad-bg: #fee2e2; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Sora', system-ui, -apple-system, sans-serif; line-height: 1.45; }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { color: var(--green); font-size: 1.6rem; margin: 6px 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--green); }
+  p.lead { color: var(--muted); font-size: .88rem; margin: 0 0 16px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  form { display: grid; gap: 8px; max-width: 420px; }
+  input, button { font: inherit; font-size: 16px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); padding: 0 12px; background: #fff; color: var(--text); }
+  button { background: var(--green); color: #fff; border: 0; font-weight: 700; padding: 0 18px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.sec { background: var(--green-soft); color: var(--green); }
+  button.mini { min-height: 36px; padding: 0 10px; font-size: .75rem; }
+  .msg { font-size: .85rem; color: var(--muted); margin-top: 8px; }
+  .msg.err { color: var(--bad); font-weight: 700; }
+  .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .who { font-size: .82rem; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; margin: 14px 0 16px; flex-wrap: wrap; }
+  .tabs button { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+  .tabs button[aria-selected=true] { background: var(--green); color: #fff; border-color: var(--green); }
+  [hidden] { display: none !important; }
+  .tbl { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  th { text-align: left; color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; background: #f1f5f9; }
+  td { padding: 7px 8px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; vertical-align: top; }
+  td.n, th.n { text-align: right; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+  .ok { background: var(--ok-bg); color: var(--ok); } .warn { background: var(--warn-bg); color: var(--warn); } .bad { background: var(--bad-bg); color: var(--bad); }
+  .gray { background: #f1f5f9; color: var(--muted); }
+  .cards { display: grid; gap: 10px; grid-template-columns: 1fr; margin-bottom: 16px; }
+  .wf { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+  .wf .t { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .wf b { font-size: .95rem; }
+  .wf .d { font-size: .78rem; color: var(--muted); }
+  .legend { font-size: .72rem; color: var(--muted); margin-top: 6px; }
+  a { color: var(--green); }
+  iframe { width: 100%; border: 0; min-height: 600px; display: block; }
+  @media (min-width: 720px) { .cards { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 2rem; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>🛠️ ISAC GAMES · Developers</h1>
+    <div id="sesion" hidden><span class="who" id="who"></span> <button class="sec mini" id="salir" type="button">Salir</button></div>
+  </div>
+
+  <section class="panel" id="login" hidden>
+    <p class="lead">Solo para el equipo de ISAC GAMES. Entra con el correo que está en la lista de developers y la clave que te dio Emilio. La sesión dura 30 días en este dispositivo.</p>
+    <form id="f" autocomplete="on">
+      <input type="email" id="correo" placeholder="Correo" aria-label="Correo" autocomplete="username" required>
+      <input type="password" id="clave" placeholder="Clave" aria-label="Clave" autocomplete="current-password" required>
+      <button type="submit" id="entrar">Entrar</button>
+    </form>
+    <div class="msg" id="msg"></div>
+  </section>
+
+  <div id="app" hidden>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="salud" aria-selected="true">Salud</button>
+      <button type="button" role="tab" data-tab="analitica" aria-selected="false">Analítica</button>
+      <button type="button" role="tab" data-tab="bitacora" aria-selected="false">Bitácora</button>
+    </nav>
+
+    <section id="t-salud">
+      <p class="lead" id="saludMeta">Cargando…</p>
+      <div class="cards" id="wfs"></div>
+      <section class="panel">
+        <h2>Retos publicados</h2>
+        <div class="tbl"><table id="retos"></table></div>
+        <p class="legend">De <code>estado/status.json</code> (lo escribe juegos-weekly). Días = cuántos retos quedan por delante; verde ≥ 14, amarillo ≥ 7.</p>
+      </section>
+      <section class="panel">
+        <h2>Corridas recientes (GitHub Actions)</h2>
+        <div class="tbl"><table id="corridas"></table></div>
+        <p class="legend" id="ghMeta">Copia que Supabase toma de GitHub cada 10 minutos.</p>
+      </section>
+      <div class="cards">
+        <section class="panel">
+          <h2>Disparos automáticos (pg_cron)</h2>
+          <div class="tbl"><table id="disparos"></table></div>
+          <p class="legend">Código 204 = GitHub aceptó el disparo. Vacío = todavía no llega la respuesta (o es anterior al 2-dic-2026, cuando aún no se guardaba).</p>
+        </section>
+        <section class="panel">
+          <h2>Horarios</h2>
+          <div class="tbl"><table id="jobs"></table></div>
+          <p class="legend">Hora de CDMX (UTC−6). Estado = cómo terminó la última vez que pg_cron lanzó el disparo.</p>
+        </section>
+      </div>
+    </section>
+
+    <section id="t-analitica" hidden>
+      <p class="lead">La misma analítica privada de siempre, abierta con tu sesión. "Ver" correo queda registrado en la Bitácora.</p>
+      <iframe id="ana" title="Analítica" src="about:blank"></iframe>
+    </section>
+
+    <section id="t-bitacora" hidden>
+      <section class="panel">
+        <h2>Bitácora</h2>
+        <div class="tbl"><table id="bita"></table></div>
+        <p class="legend">Registro de solo agregar: entradas, salidas, intentos fallidos, re-disparos y correos consultados. Nadie puede editarla ni borrarla.</p>
+      </section>
+    </section>
+  </div>
+</main>
+<script>
+(function () {
+  var SB_URL = 'https://jssdaxtpmonhilbyugsw.supabase.co';
+  var SB_KEY = 'sb_publishable_jqW3J8NzJH7rEGRht4L49Q_V9oTDcRo';
+  var TK = 'isac_dev_token';
+  var NOMBRE_WF = { 'hub.yml': 'Hub (publica las páginas)', 'juegos-weekly.yml': 'Juegos (retos y estado)',
+    'nfl-weekly.yml': 'NFL (personal)', 'nhl-daily.yml': 'NHL (personal)', 'mlb-daily.yml': 'MLB (personal)', 'mlb-replay.yml': 'MLB replay (personal)' };
+  var ACCION = { entrar: 'Entró', salir: 'Salió', entrar_fallido: 'Clave incorrecta', redisparar: 'Re-disparó', ver_correo: 'Vio un correo',
+    alta: 'Alta de developer', baja: 'Baja de developer', cambiar_clave: 'Cambio de clave' };
+  var $ = function (id) { return document.getElementById(id); };
+  var yo = null, cargada = {};
+
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; }
+  function pill(text, cls) { return el('span', 'pill ' + cls, text); }
+  function token() { try { return localStorage.getItem(TK) || ''; } catch (e) { return ''; } }
+  function guardar(t) { try { localStorage.setItem(TK, t); } catch (e) {} }
+  function olvidar() { try { localStorage.removeItem(TK); sessionStorage.removeItem('isac_analitica_clave'); } catch (e) {} }
+  function cdmx(s, corto) {
+    if (!s) return '—';
+    return new Date(s).toLocaleString('es-MX', corto ? { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }
+      : { timeZone: 'America/Mexico_City', dateStyle: 'medium', timeStyle: 'short' });
+  }
+  function hace(s) {
+    if (!s) return 'nunca';
+    var m = Math.round((Date.now() - new Date(s).getTime()) / 60000);
+    if (m < 1) return 'hace un momento'; if (m < 60) return 'hace ' + m + ' min';
+    var h = Math.round(m / 60); if (h < 48) return 'hace ' + h + ' h';
+    return 'hace ' + Math.round(h / 24) + ' días';
+  }
+  function horaCdmx() { var p = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':'); return +p[0] * 60 + +p[1]; }
+  function bloqueado() { var m = horaCdmx(); return m >= 23 * 60 + 30 || m < 30; }
+
+  function rpc(fn, body) {
+    return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST', cache: 'no-store',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.status === 403 || (j && j.code === '28000')) { var e = new Error('sesión'); e.sesion = true; throw e; }
+        if (!r.ok) throw new Error((j && j.message) || ('HTTP ' + r.status));
+        return j;
+      });
+    });
+  }
+  function caida(e) { if (e && e.sesion) { olvidar(); mostrarLogin('Tu sesión venció o se cerró. Vuelve a entrar.'); return true; } return false; }
+
+  function tabla(t, cols, rows, vacio) {
+    t.innerHTML = '';
+    var tr = el('tr'); cols.forEach(function (c) { tr.appendChild(el('th', c.n ? 'n' : '', c.t)); });
+    var th = el('thead'); th.appendChild(tr); t.appendChild(th);
+    var tb = el('tbody');
+    if (!rows.length) { var r0 = el('tr'), td = el('td', '', vacio || 'Sin datos todavía.'); td.colSpan = cols.length; r0.appendChild(td); tb.appendChild(r0); }
+    rows.forEach(function (r) {
+      var row = el('tr');
+      cols.forEach(function (c) { var v = c.f(r), td = el('td', c.n ? 'n' : ''); if (v instanceof Node) td.appendChild(v); else td.textContent = v == null ? '—' : v; row.appendChild(td); });
+      tb.appendChild(row);
+    });
+    t.appendChild(tb);
+  }
+
+  function mostrarLogin(m) {
+    yo = null; cargada = {};
+    $('app').hidden = true; $('sesion').hidden = true; $('login').hidden = false;
+    $('ana').src = 'about:blank';
+    $('msg').className = m ? 'msg err' : 'msg'; $('msg').textContent = m || '';
+  }
+  function mostrarApp(d) {
+    yo = d;
+    $('login').hidden = true; $('app').hidden = false; $('sesion').hidden = false;
+    $('who').textContent = d.nombre + ' · ' + (d.rol === 'dueno' ? 'dueño' : 'colaborador') + ' · sesión hasta ' + cdmx(d.vence, true);
+    abrir('salud');
+  }
+
+  $('f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    $('entrar').disabled = true; $('msg').className = 'msg'; $('msg').textContent = 'Entrando…';
+    rpc('isac_dev_entrar', { p_correo: $('correo').value.trim(), p_clave: $('clave').value }).then(function (r) {
+      $('entrar').disabled = false;
+      if (!r || !r.ok) { $('msg').className = 'msg err'; $('msg').textContent = (r && r.error) || 'No se pudo entrar.'; return; }
+      $('clave').value = ''; $('msg').textContent = '';
+      guardar(r.token);
+      mostrarApp({ nombre: r.nombre, rol: r.rol, vence: r.vence });
+    }).catch(function (e) { $('entrar').disabled = false; $('msg').className = 'msg err'; $('msg').textContent = 'No se pudo entrar (' + e.message + ').'; });
+  });
+  $('salir').addEventListener('click', function () {
+    var t = token();
+    rpc('isac_dev_salir', { p_token: t }).catch(function () {}).then(function () { olvidar(); mostrarLogin('Sesión cerrada.'); });
+  });
+
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { abrir(b.getAttribute('data-tab')); }); });
+  function abrir(tab) {
+    document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === tab)); });
+    ['salud', 'analitica', 'bitacora'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
+    if (tab === 'salud') cargarSalud();
+    if (tab === 'analitica' && !cargada.analitica) cargarAnalitica();
+    if (tab === 'bitacora') cargarBitacora();
+  }
+
+  /* ---------- Salud ---------- */
+  function estadoCorrida(c) {
+    if (!c) return pill('sin datos', 'gray');
+    if (c.estado !== 'completed') return pill(c.estado === 'in_progress' ? 'corriendo' : 'en cola', 'warn');
+    if (c.conclusion === 'success') return pill('verde', 'ok');
+    if (c.conclusion === 'cancelled' || c.conclusion === 'skipped') return pill(c.conclusion === 'cancelled' ? 'cancelada' : 'omitida', 'gray');
+    return pill('falló', 'bad');
+  }
+  function cargarSalud() {
+    $('saludMeta').textContent = 'Cargando…';
+    rpc('isac_dev_salud', { p_token: token() }).then(pintarSalud).catch(function (e) { if (!caida(e)) $('saludMeta').textContent = 'No se pudo cargar (' + e.message + ').'; });
+    fetch('estado/status.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(pintarRetos)
+      .catch(function () { tabla($('retos'), [{ t: 'Juego', f: function () {} }], [], 'No se pudo leer status.json.'); });
+  }
+  function pintarSalud(d) {
+    var corridas = d.corridas || [], disparos = d.disparos || [];
+    $('saludMeta').textContent = 'Actualizado: ' + cdmx(d.ahora) + ' (hora CDMX).' + (bloqueado() ? ' Re-disparo bloqueado ahora (23:30–00:30, cambio de reto).' : '');
+    var box = $('wfs'); box.innerHTML = '';
+    (d.workflows || []).forEach(function (w) {
+      var ult = corridas.filter(function (c) { return c.workflow === w; })[0];
+      var disp = disparos.filter(function (x) { return x.workflow === w; })[0];
+      var card = el('div', 'wf'), t = el('div', 't');
+      t.appendChild(el('b', '', NOMBRE_WF[w] || w)); t.appendChild(estadoCorrida(ult)); card.appendChild(t);
+      card.appendChild(el('div', 'd', ult ? 'Última corrida: ' + cdmx(ult.creada, true) + ' (' + hace(ult.creada) + ') · ' + ult.evento : 'Sin corridas en la copia.'));
+      if (disp) card.appendChild(el('div', 'd', 'Último disparo automático: ' + cdmx(disp.ran_at, true) + (disp.status_code ? ' · código ' + disp.status_code : '')));
+      var row = el('div', 't');
+      if (ult && ult.url) { var a = el('a', '', 'Ver en GitHub'); a.href = ult.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.fontSize = '.78rem'; row.appendChild(a); } else row.appendChild(el('span'));
+      var b = el('button', 'mini', 'Re-disparar'); b.type = 'button';
+      b.disabled = bloqueado();
+      b.onclick = function () { redisparar(w, b); };
+      row.appendChild(b); card.appendChild(row);
+      box.appendChild(card);
+    });
+    tabla($('corridas'), [
+      { t: 'Inicio (CDMX)', f: function (r) { return cdmx(r.creada, true); } },
+      { t: 'Workflow', f: function (r) { return r.workflow; } },
+      { t: 'Origen', f: function (r) { return ({ workflow_dispatch: 'disparo', push: 'push', schedule: 'horario' })[r.evento] || r.evento; } },
+      { t: 'Resultado', f: function (r) { return estadoCorrida(r); } },
+      { t: '', f: function (r) { if (!r.url) return ''; var a = el('a', '', 'ver'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; } }
+    ], corridas.slice(0, 15));
+    var g = d.gh_copia || {};
+    $('ghMeta').textContent = 'Copia que Supabase toma de GitHub cada 10 minutos. Última copia buena: ' + hace(g.ultima) + '.' + (g.error ? ' Último error: ' + g.error : '');
+    tabla($('disparos'), [
+      { t: 'Cuándo (CDMX)', f: function (r) { return cdmx(r.ran_at, true); } },
+      { t: 'Workflow', f: function (r) { return r.workflow; } },
+      { t: 'Código', n: 1, f: function (r) { return r.status_code ? pill(String(r.status_code), r.status_code === 204 ? 'ok' : 'bad') : (r.note !== 'enviado' ? r.note : '—'); } }
+    ], disparos.slice(0, 20));
+    tabla($('jobs'), [
+      { t: 'Workflow', f: function (r) { return r.workflow; } },
+      { t: 'Hora', f: function (r) { var p = String(r.horario).split(' '); var h = ((+p[1] - 6) + 24) % 24; return String(h).padStart(2, '0') + ':' + String(p[0]).padStart(2, '0') + ' diario'; } },
+      { t: 'Última', f: function (r) { return cdmx(r.ultima, true); } },
+      { t: 'Estado', f: function (r) { return r.estado ? pill(r.estado === 'succeeded' ? 'ok' : r.estado, r.estado === 'succeeded' ? 'ok' : 'bad') : '—'; } }
+    ], d.jobs || []);
+  }
+  function pintarRetos(s) {
+    tabla($('retos'), [
+      { t: 'Juego', f: function (g) { return g.name; } },
+      { t: 'Días', n: 1, f: function (g) { var x = g.days; return pill(x == null ? '—' : String(x), x == null ? 'bad' : x >= 14 ? 'ok' : x >= 7 ? 'warn' : 'bad'); } },
+      { t: 'Último', f: function (g) { return g.last || '—'; } },
+      { t: 'Hoy', f: function (g) { return g.today_ok ? '✅' : '❌'; } },
+      { t: 'Deporte hoy', f: function (g) { return g.sport_name || g.sport || '—'; } }
+    ], s.games || []);
+  }
+  function redisparar(w, b) {
+    if (!confirm('¿Re-disparar ' + (NOMBRE_WF[w] || w) + '? Corre el workflow completo en GitHub.')) return;
+    b.disabled = true; b.textContent = 'Enviando…';
+    rpc('isac_dev_redisparar', { p_token: token(), p_workflow: w }).then(function (r) {
+      if (r && r.ok) { b.textContent = 'Enviado ✓'; alert('Listo. GitHub tarda unos segundos en arrancarlo; la corrida aparece aquí en la siguiente copia (máx. 10 min).'); }
+      else { b.textContent = 'Re-disparar'; b.disabled = false; alert((r && r.error) || 'No se pudo.'); }
+    }).catch(function (e) { b.textContent = 'Re-disparar'; b.disabled = false; if (!caida(e)) alert('Error: ' + e.message); });
+  }
+
+  /* ---------- Analítica: analitica.html tal cual, con la sesión como clave ---------- */
+  function cargarAnalitica() {
+    cargada.analitica = true;
+    try { sessionStorage.setItem('isac_analitica_clave', token()); } catch (e) {}
+    var f = $('ana');
+    f.onload = function () {
+      try {
+        var doc = f.contentDocument;
+        var st = doc.createElement('style');
+        st.textContent = 'a.back, h1, p.lead, #clave, #f button, label.rec { display: none !important; } main { padding-top: 0; }';
+        doc.head.appendChild(st);
+        var ajustar = function () { f.style.height = (doc.documentElement.scrollHeight + 20) + 'px'; };
+        ajustar(); new MutationObserver(ajustar).observe(doc.body, { childList: true, subtree: true, attributes: true });
+      } catch (e) {}
+    };
+    f.src = 'analitica.html';
+  }
+
+  /* ---------- Bitácora ---------- */
+  function cargarBitacora() {
+    rpc('isac_dev_bitacora', { p_token: token(), p_limite: 200 }).then(function (rows) {
+      tabla($('bita'), [
+        { t: 'Cuándo (CDMX)', f: function (r) { return cdmx(r.ts, true); } },
+        { t: 'Quién', f: function (r) { return r.correo === 'sql' ? 'SQL Editor (Emilio)' : r.correo; } },
+        { t: 'Qué', f: function (r) { return ACCION[r.accion] || r.accion; } },
+        { t: 'Detalle', f: function (r) {
+            var d = r.detalle || {};
+            if (r.accion === 'redisparar') return d.workflow;
+            if (r.accion === 'ver_correo') return 'apodo: ' + d.apodo + (d.encontrado ? '' : ' (no existe)');
+            if (r.accion === 'entrar_fallido') return d.bloqueo ? 'bloqueado 15 min' : '';
+            if (d.dev) return d.dev + (d.rol ? ' (' + d.rol + ')' : '');
+            return '';
+          } }
+      ], rows || []);
+    }).catch(function (e) { caida(e); });
+  }
+
+  /* ---------- Arranque ---------- */
+  var t0 = token();
+  if (!t0) mostrarLogin('');
+  else rpc('isac_dev_yo', { p_token: t0 }).then(mostrarApp).catch(function (e) { if (!caida(e)) mostrarLogin('No se pudo conectar (' + e.message + ').'); });
+})();
+</script>
+</body>
+</html>
