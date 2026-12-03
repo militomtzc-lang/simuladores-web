@@ -16,6 +16,8 @@
      y queda más espacio para el tablero. Las teclas escriben en el MISMO campo del juego (input + Enter), así
      que la lógica y el puntaje no cambian. En el menú ⋯ se cambia entre «ISAC» e «iPhone» (localStorage isac_teclado).
    - v2026-12-02f: el adaptador puede nombrar otros ids del juego (tarjeta, fechas, bot, irHoy; Missing XI).
+   - v2026-12-03d: cfg.menu() agrega opciones propias al menú ⋯, arriba de las comunes: { k, icono, texto, accion }
+     (cierra el menú y corre accion) o { k, icono, texto, panel } (panel() devuelve el HTML que se despliega). ISACBOT Adivina.
    Reglas, puntajes y partidas guardadas NO cambian: solo se reacomoda lo que ya existe. */
 (function () {
   if (window.ISAC_APP) return;
@@ -205,13 +207,17 @@
       ['comp', '📤', 'Compartir']
     ];
     if (tec) items.push(['tec', '⌨️', 'Teclado: ' + (modoTeclado() === 'isac' ? 'ISAC (cambiar al del iPhone)' : 'iPhone (cambiar al de ISAC)')]);
+    var extras = {};
+    try { ((cfg.menu && cfg.menu()) || []).slice().reverse().forEach(function (x) { extras[x.k] = x; items.unshift([x.k, x.icono, esc(x.texto)]); }); } catch (e) { console.warn('[isac-app] menú', e); }
     menu.innerHTML = '<div class="ia-asa"></div>' + items.map(function (it) {
-      return '<button type="button" class="ia-item" data-k="' + it[0] + '"><span>' + it[1] + '</span>' + it[2] + '<i>' + (it[0] === 'comp' || it[0] === 'tec' ? '' : '▾') + '</i></button>' +
+      var sinFlecha = it[0] === 'comp' || it[0] === 'tec' || (extras[it[0]] && extras[it[0]].accion);
+      return '<button type="button" class="ia-item" data-k="' + it[0] + '"><span>' + it[1] + '</span>' + it[2] + '<i>' + (sinFlecha ? '' : '▾') + '</i></button>' +
         '<div class="ia-panel" data-p="' + it[0] + '"></div>';
     }).join('') + '<div class="ia-sello">ISAC GAMES ' + esc(VERSION) + '</div>';
     menu.querySelectorAll('.ia-item').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.k, p = menu.querySelector('.ia-panel[data-p="' + k + '"]');
+        if (extras[k] && extras[k].accion) { cerrarMenu(); try { extras[k].accion(); } catch (e) { console.warn('[isac-app] menú', e); } return; }
         if (k === 'comp') { compartir(); return; }
         if (k === 'tec') { cambiarTeclado(); return; }
         var abierto = p.classList.contains('on');
@@ -220,6 +226,7 @@
         p.classList.add('on');
         if (k === 'arch') panelArchivo(p);
         else if (k === 'ayuda') p.innerHTML = (cfg.ayuda && cfg.ayuda()) || '';
+        else if (extras[k] && extras[k].panel) p.innerHTML = extras[k].panel();
         else if (k === 'rank') { p.innerHTML = '<div class="ia-rank"><p class="nota">Cargando ranking…</p></div>'; pintarRanking(p.firstChild, 10, true); }
       };
     });
