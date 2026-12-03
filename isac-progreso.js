@@ -490,8 +490,9 @@
      - Transición hub <-> juego con View Transitions (animación nativa del navegador; si no la soporta, igual que antes).
      - En pantallas de 600 px o menos carga isac-app.js (barra fija, dock, menú ⋯ y tarjeta de resultado) y el
        adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
+     - En el hub (≤ 600 px) carga isac-app-hub.js: la app con pestañas Hoy · Semana · Ranking · Perfil (etapa 2).
      Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
-  var VERSION = 'v2026-12-03b';
+  var VERSION = 'v2026-12-03c';
   var APP_JUEGOS = ['krillion', 'connections', 'grid', 'missing-xi', 'franchise-guesser', 'strands', 'isactrivia'];   // juegos con adaptador (etapa 1; grid desde v2026-12-02e; missing-xi y franchise-guesser desde v2026-12-02f; strands desde v2026-12-03a; isactrivia desde v2026-12-03b)
   function tactil() {
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
@@ -552,7 +553,8 @@
   (function cargarApp() {
     try {
       var pg = paginaActual();
-      if (APP_JUEGOS.indexOf(pg) < 0 || /[?&]app=0\b/.test(location.search)) return;
+      /* v2026-12-03c (etapa 2): el hub también tiene su capa de celular, isac-app-hub.js (portada, Semana, Ranking, Perfil) */
+      if ((APP_JUEGOS.indexOf(pg) < 0 && pg !== 'hub') || /[?&]app=0\b/.test(location.search)) return;
       var root = document.documentElement;
       /* mientras carga la capa no se ve el juego "de escritorio" un instante (máximo 2.5 s, por si la capa falla) */
       if ((screen.width || 999) <= 600 || window.innerWidth <= 600) {
@@ -563,7 +565,7 @@
       cuandoListo(function () {
         if (!(window.matchMedia && matchMedia('(max-width: 600px)').matches)) { root.classList.remove('isac-app-cargando'); return; }
         var s = document.createElement('script');
-        s.src = ROOT + 'isac-app.js?v=' + VERSION;
+        s.src = ROOT + (pg === 'hub' ? 'isac-app-hub.js' : 'isac-app.js') + '?v=' + VERSION;
         s.onerror = function () { root.classList.remove('isac-app-cargando'); };
         document.head.appendChild(s);
       });
