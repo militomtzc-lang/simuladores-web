@@ -132,7 +132,7 @@
   .ia-tec button.on { background: #00593f; color: #fff; transform: translateY(-2px); }
   .ia-tec button.ok.on { background: #007554; }
   input.ia-tec-campo { caret-color: transparent; }
-  input.ia-tec-campo:focus { outline: none; border-color: #00593f !important; box-shadow: 0 0 0 3px rgba(0, 117, 84, .18) !important; }
+  input.ia-tec-campo:focus, input.ia-tec-campo.ia-tec-vivo { outline: none; border-color: #00593f !important; box-shadow: 0 0 0 3px rgba(0, 117, 84, .18) !important; }
   `;
 
   var cfg = null, head, bar, info, menu, velo, bot, titB, titS, contB, contS;
@@ -446,12 +446,20 @@
       if (b.dataset.k === 'borrar') repT = setTimeout(function () { repI = setInterval(function () { escribir('borrar'); }, 70); }, 420);
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { caja.addEventListener(ev, soltar); });
+    /* v2026-12-02d: con el teclado ISAC el campo nunca toma el foco; si lo toma, iOS pone encima su barra de
+       autollenado (llave / flechas / OK) aunque su teclado no salga. El juego llama inp.focus(): se ignora en modo ISAC. */
+    var enfocar = inp.focus;
+    inp.focus = function () { if (modoTeclado() !== 'isac') return enfocar.apply(inp, arguments); };
+    function sinFoco(e) { if (modoTeclado() === 'isac' && e.cancelable) e.preventDefault(); }
+    inp.addEventListener('touchstart', sinFoco, { passive: false });
+    inp.addEventListener('mousedown', sinFoco);
+    inp.addEventListener('focus', function () { if (modoTeclado() === 'isac') inp.blur(); });
     function aplicar() {
       var isac = modoTeclado() === 'isac';
-      if (isac) { inp.setAttribute('inputmode', 'none'); inp.readOnly = true; inp.classList.add('ia-tec-campo'); }
+      if (isac) { inp.setAttribute('inputmode', 'none'); inp.readOnly = true; inp.classList.add('ia-tec-campo'); if (document.activeElement === inp) inp.blur(); }
       else { inp.removeAttribute('inputmode'); inp.readOnly = false; inp.classList.remove('ia-tec-campo'); }
       var ver = isac && !!opts.activo();
-      if (caja.classList.contains('on') !== ver) { caja.classList.toggle('on', ver); document.body.classList.toggle('ia-tec-on', ver); }
+      if (caja.classList.contains('on') !== ver) { caja.classList.toggle('on', ver); document.body.classList.toggle('ia-tec-on', ver); inp.classList.toggle('ia-tec-vivo', ver); }
       setVar('--ia-tec', (ver ? Math.round(caja.getBoundingClientRect().height) : 0) + 'px');
     }
     pintar(); aplicar();

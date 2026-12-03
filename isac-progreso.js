@@ -491,7 +491,7 @@
      - En pantallas de 600 px o menos carga isac-app.js (barra fija, dock, menú ⋯ y tarjeta de resultado) y el
        adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
      Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
-  var VERSION = 'v2026-12-02c';
+  var VERSION = 'v2026-12-02d';
   var APP_JUEGOS = ['krillion', 'connections'];   // juegos con adaptador (etapa 1)
   function tactil() {
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
