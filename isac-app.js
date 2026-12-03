@@ -11,7 +11,7 @@
    - Tarjeta de resultado en una pantalla: la tarjeta del juego (#summary-card) se muestra encima del tablero con
      pestañas: "Resultado" (puntos, Compartir, guardar score, los 3 mejores y TU posición) y otra de detalles.
    - Si faltan las anclas del adaptador, no hace nada (el juego se ve como hoy) y lo avisa en consola.
-   - Teclado ISAC (v2026-12-02c, experimento de la etapa 6): en aparatos táctiles, el adaptador que lo pide
+   - Teclado ISAC (v2026-12-02c, experimento de la etapa 6; Krillion y desde v2026-12-02e ISAC-Grid): en aparatos táctiles, el adaptador que lo pide
      (APP.teclado) cambia el teclado del iPhone por uno propio de alto fijo (--ia-tec), así la pantalla no brinca
      y queda más espacio para el tablero. Las teclas escriben en el MISMO campo del juego (input + Enter), así
      que la lógica y el puntaje no cambian. En el menú ⋯ se cambia entre «ISAC» e «iPhone» (localStorage isac_teclado).
@@ -394,7 +394,8 @@
   }
 
   /* ---------- teclado ISAC ----------
-     opts: { input: <input> del juego, activo: fn() -> true cuando el teclado debe verse }.
+     opts: { input: <input> del juego o fn() -> el <input> de ese momento (ISAC-Grid crea uno nuevo en cada casilla),
+             activo: fn() -> true cuando el teclado debe verse }.
      Solo en táctil. Modo «iphone» (menú ⋯) = el campo vuelve a abrir el teclado del sistema, como antes. */
   var tec = null;
   var LETRAS = ['qwertyuiop', 'asdfghjklñ', '#zxcvbnm<', '_>'], NUMEROS = ['1234567890', "-'.&/", '#<', '_>'];
@@ -402,9 +403,10 @@
   function teclado(opts) {
     if (tec || !opts || !opts.input) return;
     if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) return;
-    var inp = opts.input, caja = el('div', { class: 'ia-tec', role: 'group', 'aria-label': 'Teclado' }), capa = 'abc', repT = 0, repI = 0;
+    var campo = typeof opts.input === 'function' ? opts.input : function () { return opts.input; };
+    var caja = el('div', { class: 'ia-tec', role: 'group', 'aria-label': 'Teclado' }), capa = 'abc', repT = 0, repI = 0, ultimo = null;
     document.body.appendChild(caja);
-    tec = { opts: opts, caja: caja, aplicar: aplicar };
+    tec = { opts: opts, caja: caja, aplicar: aplicar, campo: campo };
     function pintar() {
       var filas = capa === 'abc' ? LETRAS : NUMEROS;
       caja.innerHTML = filas.map(function (f) {
@@ -419,6 +421,8 @@
       }).join('');
     }
     function escribir(k) {
+      var inp = campo();
+      if (!inp) return;
       var v = inp.value, max = inp.maxLength > 0 ? inp.maxLength : 200;
       if (k === 'borrar') v = v.slice(0, -1);
       else if (v.length < max) {
@@ -433,7 +437,8 @@
     function tecla(b) {
       var k = b.dataset.k;
       if (k === 'capa') { capa = capa === 'abc' ? '123' : 'abc'; pintar(); return; }
-      if (k === 'enter') { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); return; }
+      var inp = campo();
+      if (k === 'enter') { if (inp) inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); return; }
       escribir(k);
     }
     function soltar() { clearTimeout(repT); clearInterval(repI); repT = repI = 0; caja.querySelectorAll('button.on').forEach(function (x) { x.classList.remove('on'); }); }
@@ -447,19 +452,31 @@
     });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { caja.addEventListener(ev, soltar); });
     /* v2026-12-02d: con el teclado ISAC el campo nunca toma el foco; si lo toma, iOS pone encima su barra de
-       autollenado (llave / flechas / OK) aunque su teclado no salga. El juego llama inp.focus(): se ignora en modo ISAC. */
-    var enfocar = inp.focus;
-    inp.focus = function () { if (modoTeclado() !== 'isac') return enfocar.apply(inp, arguments); };
-    function sinFoco(e) { if (modoTeclado() === 'isac' && e.cancelable) e.preventDefault(); }
-    inp.addEventListener('touchstart', sinFoco, { passive: false });
-    inp.addEventListener('mousedown', sinFoco);
-    inp.addEventListener('focus', function () { if (modoTeclado() === 'isac') inp.blur(); });
-    function aplicar() {
-      var isac = modoTeclado() === 'isac';
+       autollenado (llave / flechas / OK) aunque su teclado no salga. El juego llama inp.focus(): se ignora en modo ISAC.
+       v2026-12-02e: se hace a nivel de página (no por elemento) para que sirva también con campos que el juego crea
+       al momento y enfoca en la misma instrucción (ISAC-Grid): el campo queda readonly ANTES de que iOS lo abra. */
+    var esCampo = function (n) { var c = campo(); return !!c && n === c; };
+    var enfocar = HTMLInputElement.prototype.focus;
+    HTMLInputElement.prototype.focus = function () {
+      if (modoTeclado() === 'isac' && esCampo(this)) { preparar(this, true); aplicar(); return; }
+      return enfocar.apply(this, arguments);
+    };
+    function sinFoco(e) { if (modoTeclado() === 'isac' && esCampo(e.target)) { preparar(e.target, true); if (e.cancelable) e.preventDefault(); } }
+    document.addEventListener('touchstart', sinFoco, { passive: false, capture: true });
+    document.addEventListener('mousedown', sinFoco, true);
+    document.addEventListener('focusin', function (e) { if (modoTeclado() === 'isac' && esCampo(e.target)) e.target.blur(); }, true);
+    function preparar(inp, isac) {
       if (isac) { inp.setAttribute('inputmode', 'none'); inp.readOnly = true; inp.classList.add('ia-tec-campo'); if (document.activeElement === inp) inp.blur(); }
-      else { inp.removeAttribute('inputmode'); inp.readOnly = false; inp.classList.remove('ia-tec-campo'); }
-      var ver = isac && !!opts.activo();
-      if (caja.classList.contains('on') !== ver) { caja.classList.toggle('on', ver); document.body.classList.toggle('ia-tec-on', ver); inp.classList.toggle('ia-tec-vivo', ver); }
+      else if (inp.classList.contains('ia-tec-campo')) { inp.removeAttribute('inputmode'); inp.readOnly = false; inp.classList.remove('ia-tec-campo', 'ia-tec-vivo'); }
+    }
+    function aplicar() {
+      var isac = modoTeclado() === 'isac', inp = campo();
+      if (inp) preparar(inp, isac);
+      var ver = isac && !!opts.activo();   // sin campo (Grid sin casilla elegida) las teclas no escriben nada
+      if (caja.classList.contains('on') !== ver) { caja.classList.toggle('on', ver); document.body.classList.toggle('ia-tec-on', ver); }
+      if (ultimo && ultimo !== inp) ultimo.classList.remove('ia-tec-vivo');
+      if (inp) inp.classList.toggle('ia-tec-vivo', ver);
+      ultimo = inp;
       setVar('--ia-tec', (ver ? Math.round(caja.getBoundingClientRect().height) : 0) + 'px');
     }
     pintar(); aplicar();
@@ -472,7 +489,7 @@
     if (tec) {
       tec.aplicar();
       /* al volver al del iPhone, el toque del menú lo abre de una vez */
-      if (nuevo === 'iphone' && tec.opts.activo()) { try { tec.opts.input.focus(); } catch (e) {} }
+      if (nuevo === 'iphone' && tec.opts.activo() && tec.campo()) { try { tec.campo().focus(); } catch (e) {} }
     }
     cerrarMenu();
     try { if (typeof window.showToast === 'function') window.showToast(nuevo === 'isac' ? 'Teclado ISAC activado' : 'Teclado del iPhone activado', 'ok'); } catch (e) {}
