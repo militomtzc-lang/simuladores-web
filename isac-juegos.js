@@ -32,10 +32,10 @@
       url: "grid/", estado: "activo" },
     { id: "higher-lower", nombre: "Higher or Lower", emoji: "📈",
       desc: "¿Más o menos? Compara temporadas de jugadores: 10 rondas, 3 vidas.",
-      url: "higher-lower/", estado: "pronto" },   // se activa cuando juegos-weekly ya publicó la carpeta
+      url: "higher-lower/", estado: "activo" },   // activo desde v2026-12-04a (carpeta publicada por juegos-weekly)
     { id: "score-guesser", nombre: "Score Guesser", emoji: "🎯",
       desc: "Adivina el marcador de 3 partidos históricos con 3 intentos y pistas.",
-      url: "score-guesser/", estado: "pronto" }
+      url: "score-guesser/", estado: "activo" }
   ];
   const SECCIONES = [
     { id: "mlb", nombre: "MLB", emoji: "⚾", sub: "Béisbol de Grandes Ligas" },
