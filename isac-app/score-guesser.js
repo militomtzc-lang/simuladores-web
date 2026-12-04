@@ -1,4 +1,4 @@
-/* ISAC GAMES · adaptador de Score Guesser para la capa de celular (hub/isac-app.js), v2026-12-03e.
+/* ISAC GAMES · adaptador de Score Guesser para la capa de celular (hub/isac-app.js), v2026-12-03e; logos v2026-12-04b.
    Orden de la pantalla: barra (puntos, partido y tiempo) / franja con el tema del día / los 3 partidos en pastillas /
    el partido (ronda, torneo y fecha) / la tarjeta con los botones −/+ (o ganador + margen en NBA, o el podio en F1),
    tus intentos y la pista, que usa todo el alto que queda / dock fijo con «Enviar intento» o «Siguiente partido».
@@ -40,6 +40,11 @@
   body.ia-score-guesser .sg-card.c2 .sg-team .nm { font-size: .9rem; }
   body.ia-score-guesser .sg-card.c2 .sg-int { font-size: .72rem; gap: 5px; }
   body.ia-score-guesser .sg-card.c2 .sg-res { font-size: .92rem; }
+  body.ia-score-guesser .sg-card.c1 .sg-vs .lg { --t: 48px; }
+  body.ia-score-guesser .sg-card.c1 .sg-vs .lado b { font-size: .8rem; }
+  body.ia-score-guesser .sg-card.c2 .sg-vs .lg { --t: 38px; }
+  body.ia-score-guesser .sg-card.c2 .sg-vs .lado small { display: none; }
+  body.ia-score-guesser .sg-card.c2 .lg.sm { --t: 24px; }
   body.ia-score-guesser .ia-partidos .recap-list { font-size: 12.5px; }
   `;
 
@@ -59,8 +64,9 @@
     var c = document.querySelector('body.ia-score-guesser .sg-card');
     if (!c) return;
     c.classList.remove('c1', 'c2');
-    if (c.scrollHeight > c.clientHeight + 1) c.classList.add('c1');
-    if (c.scrollHeight > c.clientHeight + 1) c.classList.add('c2');
+    var no = function () { return c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1; };   /* alto o ancho */
+    if (no()) c.classList.add('c1');
+    if (no()) c.classList.add('c2');
   }
 
   APP.registrar({

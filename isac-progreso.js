@@ -495,7 +495,7 @@
        adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
      - En el hub (≤ 600 px) carga isac-app-hub.js: la app con pestañas Hoy · Semana · Ranking · Perfil (etapa 2).
      Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
-  var VERSION = 'v2026-12-04a';
+  var VERSION = 'v2026-12-04b';
   var APP_JUEGOS = ['krillion', 'connections', 'grid', 'missing-xi', 'franchise-guesser', 'strands', 'isactrivia', 'adivina', 'higher-lower', 'score-guesser'];   // juegos con adaptador (etapa 1; grid desde v2026-12-02e; missing-xi y franchise-guesser desde v2026-12-02f; strands desde v2026-12-03a; isactrivia desde v2026-12-03b; adivina desde v2026-12-03d; higher-lower y score-guesser desde v2026-12-03e)
   function tactil() {
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
@@ -572,6 +572,26 @@
         s.onerror = function () { root.classList.remove('isac-app-cargando'); };
         document.head.appendChild(s);
       });
+    } catch (e) {}
+  })();
+  /* v2026-12-04b: la app instalada en iPhone muchas veces no recarga el hub al volver a abrirla (solo lo «despierta»).
+     Al volver al hub se revisa el sello publicado y, si cambió, se recarga para mostrar los juegos nuevos.
+     Solo en el hub (nunca a media partida) y como mucho una revisión por minuto. */
+  (function selloAlVolver() {
+    try {
+      if (paginaActual() !== 'hub' || !window.fetch) return;
+      var ultima = Date.now();
+      function revisarSello() {
+        if (document.visibilityState === 'hidden' || Date.now() - ultima < 60000) return;
+        ultima = Date.now();
+        fetch(ROOT + 'isac-progreso.js?sello=' + ultima, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (t) {
+            var m = /var VERSION = '([^']+)'/.exec(t || '');
+            if (m && m[1] !== VERSION) location.reload();
+          }).catch(function () {});
+      }
+      document.addEventListener('visibilitychange', revisarSello);
+      window.addEventListener('pageshow', function (e) { if (e.persisted) { ultima = 0; revisarSello(); } });
     } catch (e) {}
   })();
   /*isac-app:fin*/

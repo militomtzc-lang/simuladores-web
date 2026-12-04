@@ -2,7 +2,7 @@
    abra rápido). Estrategia: las páginas, scripts y JSON van SIEMPRE primero a la red (los retos cambian a diario)
    y solo si no hay internet se usa la última copia guardada; imágenes y tipografías salen de la caché.
    Supabase y cualquier otro dominio NO pasan por aquí. Para forzar a todos a soltar la caché, sube VERSION. */
-const VERSION = 'isac-v1';
+const VERSION = 'isac-v2';   // v2026-12-04b: páginas y scripts revalidan siempre con el servidor (no-cache)
 const BASICOS = ['./', 'index.html', 'isac-progreso.js', 'isac-juegos.js', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', ev => {
@@ -27,7 +27,8 @@ self.addEventListener('fetch', ev => {
     })));
     return;
   }
-  ev.respondWith(fetch(req).then(res => {
+  /* no-cache: pregunta al servidor si cambió (respuesta corta 304 si no); así un juego activado se ve al momento */
+  ev.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
     if (res.ok && !url.pathname.endsWith('status.json')) { const copia = res.clone(); caches.open(VERSION).then(c => c.put(req, copia)); }
     return res;
   }).catch(() => caches.match(req).then(hit => hit || caches.match('./'))));
