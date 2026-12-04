@@ -29,7 +29,13 @@
       url: "adivina/", estado: "activo", seccion: "multi" },   // siempre en Multideporte: su deporte sería pista del jugador del día
     { id: "grid", nombre: "ISAC-Grid", emoji: "🔢",
       desc: "Cuadrícula 3x3: encuentra jugadores que crucen equipos y logros. Entre más raro, más puntos.",
-      url: "grid/", estado: "activo" }
+      url: "grid/", estado: "activo" },
+    { id: "higher-lower", nombre: "Higher or Lower", emoji: "📈",
+      desc: "¿Más o menos? Compara temporadas de jugadores: 10 rondas, 3 vidas.",
+      url: "higher-lower/", estado: "pronto" },   // se activa cuando juegos-weekly ya publicó la carpeta
+    { id: "score-guesser", nombre: "Score Guesser", emoji: "🎯",
+      desc: "Adivina el marcador de 3 partidos históricos con 3 intentos y pistas.",
+      url: "score-guesser/", estado: "pronto" }
   ];
   const SECCIONES = [
     { id: "mlb", nombre: "MLB", emoji: "⚾", sub: "Béisbol de Grandes Ligas" },
@@ -45,10 +51,15 @@
   const CAL_ADIVINA = ["fut","multi","nba","mlb","fut","nfl"];
   // Franchise Guesser (fase 3): un deporte por día; "nhl" no tiene sección y va en Multideporte; "multi" = todas las ligas
   const CAL_FRANCHISE = ["mlb","nfl","fut","nba","nhl","multi"];
+  // juegos nuevos (2026-12-03): ciclo propio; "nhl" y "f1" no tienen sección y van en Multideporte
+  const CAL_HL = ["nba","fut","nfl","mlb","nhl","f1"];
+  const CAL_SG = ["nfl","fut","nba","mlb","f1","fut"];
   function deporteCalendario(id, fecha) {
     const i = ((Math.round((Date.parse(fecha + 'T00:00:00Z') - CAL_INICIO) / 86400000) % 6) + 6) % 6;
     if (id === 'adivina') return CAL_ADIVINA[i];
     if (id === 'franchise-guesser') return CAL_FRANCHISE[i];
+    if (id === 'higher-lower') return CAL_HL[i];
+    if (id === 'score-guesser') return CAL_SG[i];
     const j = ['grid','krillion','connections','missing-xi'].indexOf(id);
     if (j >= 0) return CAL_CICLO[i][j];
     return 'multi';
