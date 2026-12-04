@@ -49,6 +49,7 @@
   .legend { font-size: .72rem; color: var(--muted); margin-top: 6px; }
   a { color: var(--green); }
   iframe { width: 100%; border: 0; min-height: 600px; display: block; }
+  a.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--green); color: #fff; font-weight: 700; text-decoration: none; }
   @media (min-width: 720px) { .cards { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 2rem; } }
 </style>
 </head>
@@ -74,6 +75,7 @@
       <button type="button" role="tab" data-tab="salud" aria-selected="true">Salud</button>
       <button type="button" role="tab" data-tab="analitica" aria-selected="false">Analítica</button>
       <button type="button" role="tab" data-tab="bitacora" aria-selected="false">Bitácora</button>
+      <button type="button" role="tab" data-tab="juegos" aria-selected="false">Juegos</button>
     </nav>
 
     <section id="t-salud">
@@ -113,6 +115,14 @@
         <h2>Bitácora</h2>
         <div class="tbl"><table id="bita"></table></div>
         <p class="legend">Registro de solo agregar: entradas, salidas, intentos fallidos, re-disparos y correos consultados. Nadie puede editarla ni borrarla.</p>
+      </section>
+    </section>
+
+    <section id="t-juegos" hidden>
+      <section class="panel">
+        <h2>Catálogo de juegos</h2>
+        <p class="lead">Qué deportes y ligas tiene cada juego, de dónde salen los datos y una captura de cómo se ve cada uno en celular, por deporte.</p>
+        <a class="btn" href="dev-juegos.html">Abrir catálogo</a>
       </section>
     </section>
   </div>
@@ -210,7 +220,7 @@
   document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { abrir(b.getAttribute('data-tab')); }); });
   function abrir(tab) {
     document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === tab)); });
-    ['salud', 'analitica', 'bitacora'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
+    ['salud', 'analitica', 'bitacora', 'juegos'].forEach(function (t) { $('t-' + t).hidden = t !== tab; });
     if (tab === 'salud') cargarSalud();
     if (tab === 'analitica' && !cargada.analitica) cargarAnalitica();
     if (tab === 'bitacora') cargarBitacora();
