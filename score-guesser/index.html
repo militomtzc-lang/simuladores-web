@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="es">
+<head>
+<script src="../isac-progreso.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ISAC Labs · Score Guesser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Darker+Grotesque:wght@700;800&family=Sora:wght@400;600;700;800&display=swap" />
+  <style>
+    :root {
+      --green-dark: #00593f; --green-main: #007554; --green-light: #ecfdf5; --green-border: #a7f3d0;
+      --bg-page: #f8fafc; --bg-card: #ffffff; --text-main: #0f172a; --text-muted: #475569; --border-subtle: #e2e8f0;
+      --ok: #16a34a; --bad: #dc2626; --mid: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg-page); color: var(--text-main); font-family: 'Sora', sans-serif; }
+    .wrapper { max-width: 900px; margin: 0 auto; padding: 1.75rem 1rem 3rem; }
+    .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .back-link { font-size: 0.8rem; font-weight: 700; color: var(--green-dark); text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 999px; background: var(--green-light); border: 1px solid var(--green-border); }
+    .game-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.25rem; border-bottom: 2px solid var(--border-subtle); padding-bottom: 1.1rem; }
+    .title-row { display: flex; align-items: center; gap: 0.9rem; }
+    .isacbot-wrap { position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+    .isacbot-img { width: 74px; height: 74px; object-fit: contain; transition: transform 0.2s ease; }
+    .isacbot-img.bounce { animation: botBounce 0.45s ease; }
+    @keyframes botBounce { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.12) rotate(-3deg); } }
+    .badge { display: inline-block; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--green-dark); background: var(--green-light); border: 1px solid var(--green-border); padding: 0.2rem 0.6rem; border-radius: 999px; font-weight: 700; }
+    h1 { font-family: 'Darker Grotesque', sans-serif; font-size: 3rem; font-weight: 800; line-height: 1; margin: 0.3rem 0 0.15rem; color: var(--green-dark); }
+    .subtitle { color: var(--text-muted); margin: 0; font-size: 0.88rem; }
+    .theme-pill { display: inline-block; margin-top: 0.45rem; font-size: 0.78rem; font-weight: 700; color: var(--green-dark); background: var(--green-light); border: 1px solid var(--green-border); padding: 0.22rem 0.65rem; border-radius: 8px; }
+    .hud { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: stretch; }
+    .hud-box { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 0.5rem 0.9rem; display: flex; flex-direction: column; justify-content: center; min-width: 80px; }
+    .hud-label { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 0.08em; font-weight: 600; }
+    .hud-value { font-family: 'Darker Grotesque', sans-serif; font-size: 1.55rem; font-weight: 800; color: var(--green-dark); line-height: 1.1; white-space: nowrap; }
+    select { background: transparent; color: var(--text-main); border: none; font-family: 'Sora', sans-serif; font-size: 0.85rem; font-weight: 600; margin-top: 0.2rem; cursor: pointer; }
+    .btn-today { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green-border); border-radius: 10px; padding: 0.5rem 0.95rem; font-family: 'Sora', sans-serif; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+    .archive-banner { background: #fefce8; border: 1px solid #fde047; color: #854d0e; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .toast-bar { min-height: 36px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.5rem; }
+    .toast-msg { background: #0f172a; color: #ffffff; padding: 0.45rem 1rem; border-radius: 999px; font-size: 0.84rem; font-weight: 600; animation: popIn 0.2s ease; text-align: center; }
+    .toast-msg.warn { background: #b45309; } .toast-msg.ok { background: var(--green-dark); }
+    @keyframes popIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* tablero */
+    .sg-board { display: flex; flex-direction: column; gap: 0.7rem; }
+    .sg-pasos { display: flex; justify-content: center; gap: 6px; }
+    .sg-pasos span { min-width: 30px; height: 26px; padding: 0 8px; border-radius: 99px; background: #e2e8f0; font-size: 0.75rem; font-weight: 800; display: grid; place-items: center; color: #475569; }
+    .sg-pasos span.now { background: var(--green-dark); color: #fff; }
+    .sg-pasos span.fin { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green-border); }
+    .sg-ctx { text-align: center; }
+    .sg-ctx b { display: block; font-family: 'Darker Grotesque', sans-serif; font-weight: 800; font-size: 1.6rem; line-height: 1.05; color: var(--green-dark); }
+    .sg-ctx small { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-top: 0.15rem; line-height: 1.3; }
+    .sg-card { background: var(--bg-card); border: 1.5px solid #cbd5e1; border-radius: 16px; padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.55rem; }
+    .sg-team { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.6rem; }
+    .sg-team .nm { font-weight: 800; font-size: 1.05rem; line-height: 1.15; overflow-wrap: break-word; }
+    .sg-team .nm small { display: block; font-size: 0.68rem; letter-spacing: .08em; color: var(--text-muted); font-weight: 700; }
+    .sg-step { display: flex; align-items: center; gap: 4px; }
+    .sg-step button { min-width: 40px; height: 40px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; font: 800 0.95rem 'Sora', sans-serif; color: var(--text-main); cursor: pointer; padding: 0 6px; touch-action: manipulation; }
+    .sg-step button:active { background: var(--green-light); }
+    .sg-step .val { min-width: 48px; text-align: center; font-family: 'Darker Grotesque', sans-serif; font-weight: 800; font-size: 2.1rem; line-height: 1; color: var(--green-dark); }
+    .sg-win { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .sg-win button { min-height: 46px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; font: 700 0.85rem 'Sora', sans-serif; color: var(--text-main); cursor: pointer; padding: 4px 6px; line-height: 1.15; }
+    .sg-win button.on { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
+    .sg-podio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .sg-slot { min-height: 52px; border-radius: 12px; border: 1.5px dashed #94a3b8; background: #f8fafc; font: 700 0.8rem 'Sora', sans-serif; color: var(--text-main); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; padding: 4px; line-height: 1.15; }
+    .sg-slot b { font-size: 0.7rem; color: var(--text-muted); letter-spacing: .06em; }
+    .sg-slot.on { border-style: solid; border-color: var(--green-dark); background: var(--green-light); }
+    .sg-pilotos { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .sg-pilotos button { min-height: 38px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; font: 700 0.78rem 'Sora', sans-serif; color: var(--text-main); cursor: pointer; padding: 3px 6px; line-height: 1.1; }
+    .sg-pilotos button:disabled { opacity: .35; cursor: default; }
+    .sg-intentos { display: flex; flex-direction: column; gap: 4px; }
+    .sg-int { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; background: #f8fafc; border-radius: 10px; padding: 5px 9px; flex-wrap: wrap; }
+    .sg-int .n { color: var(--text-muted); font-size: 0.72rem; }
+    .sg-int .ch { padding: 1px 7px; border-radius: 7px; background: #e2e8f0; }
+    .sg-int .ch.ok { background: #bbf7d0; color: #14532d; } .sg-int .ch.mid { background: #fde68a; color: #78350f; } .sg-int .ch.no { background: #fecaca; color: #7f1d1d; }
+    .sg-pista { font-size: 0.85rem; font-weight: 600; color: #0c4a6e; background: #e0f2fe; border-radius: 10px; padding: 6px 10px; text-align: center; }
+    .sg-res { text-align: center; font-weight: 800; font-size: 1.05rem; padding: 6px; border-radius: 12px; }
+    .sg-res.ok { background: #dcfce7; color: #14532d; } .sg-res.no { background: #fee2e2; color: #7f1d1d; }
+    .sg-res small { display: block; font-weight: 600; font-size: 0.8rem; margin-top: 2px; }
+    .sg-dock { display: flex; gap: 0.6rem; justify-content: center; }
+    .sg-dock button { flex: 1; max-width: 320px; min-height: 52px; border-radius: 14px; border: 0; font: 800 1rem 'Sora', sans-serif; color: #fff; background: var(--green-dark); cursor: pointer; touch-action: manipulation; }
+    .sg-dock button:disabled { opacity: .45; cursor: default; }
+    .sg-fuente { text-align: center; font-size: 0.72rem; color: #94a3b8; }
+    @media (max-width: 560px) { .isacbot-img { width: 58px; height: 58px; } }
+
+    .summary-card { margin-top: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-subtle); border-top: 4px solid var(--green-dark); border-radius: 12px; padding: 1.5rem; }
+    .summary-card h2 { margin: 0 0 0.35rem; color: var(--green-dark); }
+    .emoji-recap { font-size: 1.35rem; letter-spacing: 0.12em; line-height: 1.35; margin: 0.75rem 0; }
+    .recap-list { margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem; }
+    .recap-list li { display: flex; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--border-subtle); align-items: baseline; }
+    .recap-list span.v { margin-left: auto; font-weight: 800; white-space: nowrap; }
+    .board-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+    .nick-input { background: #ffffff; border: 1.5px solid #cbd5e1; color: var(--text-main); padding: 0.7rem 1rem; border-radius: 8px; font-family: 'Sora', sans-serif; margin-right: 0.5rem; font-size: 16px; }
+    .btn-sec { background: #ffffff; color: var(--text-main); border: 1.5px solid #cbd5e1; padding: 0.7rem 1.2rem; border-radius: 999px; font-family: 'Sora', sans-serif; font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+    .btn-primary { background: var(--green-dark); color: #ffffff; border: none; padding: 0.75rem 1.45rem; border-radius: 999px; font-weight: 700; font-size: 0.88rem; cursor: pointer; font-family: 'Sora', sans-serif; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.9rem; }
+    th { background: #f1f5f9; color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase; }
+    th, td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border-subtle); text-align: left; }
+    tr.me { background: var(--green-light); }
+    .err-msg { color: #dc2626; font-size: 0.85rem; margin-top: 0.5rem; }
+    .hidden { display: none !important; }
+    /*isac-share-css*/
+    .btn-share { background: #00593f; color: #fff; border: none; border-radius: 999px; padding: 0.75rem 1.5rem; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.88rem; cursor: pointer; margin-top: 0.75rem; }
+  </style>
+</head>
+<body>
+  <section class="wrapper">
+    <div class="top-nav"><a class="back-link" href="../">← Hub ISAC Games</a></div>
+    <header class="game-header">
+      <div class="title-row">
+        <div class="isacbot-wrap"><img id="isacbot-img" class="isacbot-img" alt="ISACBOT" hidden /></div>
+        <div>
+          <span class="badge">ISAC LABS · SPORTS ANALYTICS</span>
+          <h1>SCORE GUESSER</h1>
+          <p class="subtitle">Adivina el marcador de partidos históricos: 3 intentos con pistas.</p>
+          <span id="theme-pill" class="theme-pill"></span>
+        </div>
+      </div>
+      <div class="hud">
+        <div class="hud-box"><span class="hud-label">PUNTOS</span><span id="hud-score" class="hud-value">0</span></div>
+        <div class="hud-box"><span class="hud-label">PARTIDO</span><span id="hud-game" class="hud-value">1 / 3</span></div>
+        <div class="hud-box"><span class="hud-label">TIEMPO</span><span id="hud-time" class="hud-value">00:00</span></div>
+        <div class="hud-box"><span class="hud-label">ARCHIVO</span><select id="date-select"></select></div>
+        <button id="btn-today" class="btn-today hidden" onclick="goToday()">Ir a Hoy</button>
+      </div>
+    </header>
+
+    <div id="archive-banner" class="archive-banner hidden"></div>
+    <div id="toast-bar" class="toast-bar"></div>
+
+    <div id="sg-board" class="sg-board">
+      <div id="sg-pasos" class="sg-pasos"></div>
+      <div id="sg-ctx" class="sg-ctx"></div>
+      <div id="sg-card" class="sg-card"></div>
+      <div id="sg-dock" class="sg-dock"><button id="sg-btn" onclick="accion()">Enviar</button></div>
+      <div id="sg-fuente" class="sg-fuente"></div>
+    </div>
+
+    <div id="summary-card" class="summary-card hidden"></div>
+  </section>
+
+  <script>
+    const SUPABASE_URL = "https://jssdaxtpmonhilbyugsw.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_jqW3J8NzJH7rEGRht4L49Q_V9oTDcRo";
+    const SB_HEADERS = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...(SUPABASE_KEY.startsWith('eyJ') ? { Authorization: `Bearer ${SUPABASE_KEY}` } : {}) };
+    const GAME_ID = 'score_guesser';
+    const INTENTOS = 3, PTS_EXACTO = [300, 200, 120];
+
+    const EMBEDDED_INDEX = [{"date":"2026-12-11","theme":"MLB: Serie Mundial y de Campeonato"},{"date":"2026-12-10","theme":"NBA: finales"},{"date":"2026-12-09","theme":"Fútbol: eliminatorias y finales"},{"date":"2026-12-08","theme":"NFL: playoffs"},{"date":"2026-12-07","theme":"Fútbol: eliminatorias y finales"},{"date":"2026-12-06","theme":"Fórmula 1: podios"},{"date":"2026-12-05","theme":"MLB: Serie Mundial y de Campeonato"},{"date":"2026-12-04","theme":"NBA: finales"}];
+    const EMBEDDED_PUZZLES = {"2026-12-04":{"date":"2026-12-04","sport":"nba","sport_name":"NBA","theme":"NBA: finales","fuente":"ESPN","games":[{"id":"nba-230608017","sport":"nba","comp":"Playoffs NBA 2003","stage":"Finales de la NBA","date":"2003-06-09","home":"New Jersey Nets","away":"San Antonio Spurs","hs":79,"as":84,"venue":"IZOD Center","nota":""},{"id":"nba-401344137","sport":"nba","comp":"Playoffs NBA 2021","stage":"Finales de la NBA · Juego 3","date":"2021-07-12","home":"Milwaukee Bucks","away":"Phoenix Suns","hs":120,"as":100,"venue":"Fiserv Forum","nota":""},{"id":"nba-401766123","sport":"nba","comp":"Playoffs NBA 2025","stage":"Finales de la NBA · Juego 2","date":"2025-06-09","home":"Oklahoma City Thunder","away":"Indiana Pacers","hs":123,"as":107,"venue":"Paycom Center","nota":""}]},"2026-12-05":{"date":"2026-12-05","sport":"mlb","sport_name":"MLB","theme":"MLB: Serie Mundial y de Campeonato","fuente":"MLB Stats API","games":[{"id":"mlb-67987","sport":"mlb","comp":"Serie de Campeonato de la Liga Nacional 1993","stage":"Juego 3","date":"1993-10-09","home":"Atlanta Braves","away":"Philadelphia Phillies","hs":9,"as":4,"venue":"Atlanta-Fulton County Stadium","nota":""},{"id":"mlb-317070","sport":"mlb","comp":"Serie Mundial 2011","stage":"Juego 4","date":"2011-10-23","home":"Texas Rangers","away":"St. Louis Cardinals","hs":4,"as":0,"venue":"Rangers Ballpark in Arlington","nota":""},{"id":"mlb-635939","sport":"mlb","comp":"Serie de Campeonato de la Liga Americana 2020","stage":"Juego 4","date":"2020-10-14","home":"Houston Astros","away":"Tampa Bay Rays","hs":4,"as":3,"venue":"Petco Park","nota":""}]},"2026-12-06":{"date":"2026-12-06","sport":"f1","sport_name":"Fórmula 1","theme":"Fórmula 1: podios","fuente":"Jolpica (Ergast)","games":[{"id":"f1-2011-15","sport":"f1","comp":"Temporada 2011 de F1","stage":"Japanese GP","date":"2011-10-09","venue":"Suzuka Circuit","podio":["Jenson Button","Fernando Alonso","Sebastian Vettel"],"opciones":["Felipe Massa","Fernando Alonso","Jenson Button","Lewis Hamilton","Mark Webber","Michael Schumacher","Nico Rosberg","Sebastian Vettel","Sergio Pérez","Vitaly Petrov"],"equipo_ganador":"McLaren","grid_ganador":2,"nota":""},{"id":"f1-2017-17","sport":"f1","comp":"Temporada 2017 de F1","stage":"United States GP","date":"2017-10-22","venue":"Circuit of the Americas","podio":["Lewis Hamilton","Sebastian Vettel","Kimi Räikkönen"],"opciones":["Carlos Sainz","Daniil Kvyat","Esteban Ocon","Felipe Massa","Kimi Räikkönen","Lewis Hamilton","Max Verstappen","Sebastian Vettel","Sergio Pérez","Valtteri Bottas"],"equipo_ganador":"Mercedes","grid_ganador":1,"nota":""},{"id":"f1-2020-1","sport":"f1","comp":"Temporada 2020 de F1","stage":"Austrian GP","date":"2020-07-05","venue":"Red Bull Ring","podio":["Valtteri Bottas","Charles Leclerc","Lando Norris"],"opciones":["Antonio Giovinazzi","Carlos Sainz","Charles Leclerc","Esteban Ocon","Lando Norris","Lewis Hamilton","Pierre Gasly","Sebastian Vettel","Sergio Pérez","Valtteri Bottas"],"equipo_ganador":"Mercedes","grid_ganador":1,"nota":""}]},"2026-12-07":{"date":"2026-12-07","sport":"fut","sport_name":"Fútbol","theme":"Fútbol: eliminatorias y finales","fuente":"StatsBomb Open Data","games":[{"id":"fut-18244","sport":"fut","comp":"Champions League 2016/2017","stage":"Final","date":"2017-06-03","home":"Juventus","away":"Real Madrid","hs":1,"as":4,"venue":"Principality Stadium","nota":""},{"id":"fut-3869685","sport":"fut","comp":"Mundial 2022","stage":"Final","date":"2022-12-18","home":"Argentina","away":"Francia","hs":3,"as":3,"venue":"Lusail Stadium","nota":"Empate en el tiempo jugado: se definió en penales."},{"id":"fut-3923881","sport":"fut","comp":"Copa Africana 2023","stage":"Final","date":"2024-02-11","home":"Nigeria","away":"Costa de Marfil","hs":1,"as":2,"venue":"Stade Olympique Alassane Ouattara","nota":""}]},"2026-12-08":{"date":"2026-12-08","sport":"nfl","sport_name":"NFL","theme":"NFL: playoffs","fuente":"nflverse (nfldata)","games":[{"id":"nfl-2017_21_PHI_NE","sport":"nfl","comp":"Playoffs NFL 2017","stage":"Super Bowl LII","date":"2018-02-04","home":"Patriots","away":"Eagles","hs":33,"as":41,"venue":"U.S. Bank Stadium","nota":""},{"id":"nfl-2021_22_LA_CIN","sport":"nfl","comp":"Playoffs NFL 2021","stage":"Super Bowl LVI","date":"2022-02-13","home":"Bengals","away":"Rams","hs":20,"as":23,"venue":"SoFi Stadium","nota":""},{"id":"nfl-2022_22_KC_PHI","sport":"nfl","comp":"Playoffs NFL 2022","stage":"Super Bowl LVII","date":"2023-02-12","home":"Eagles","away":"Chiefs","hs":35,"as":38,"venue":"State Farm Stadium","nota":""}]},"2026-12-09":{"date":"2026-12-09","sport":"fut","sport_name":"Fútbol","theme":"Fútbol: eliminatorias y finales","fuente":"StatsBomb Open Data","games":[{"id":"fut-18236","sport":"fut","comp":"Champions League 2010/2011","stage":"Final","date":"2011-05-28","home":"Barcelona","away":"Manchester United","hs":3,"as":1,"venue":"Wembley Stadium","nota":""},{"id":"fut-3795506","sport":"fut","comp":"Eurocopa 2020","stage":"Final","date":"2021-07-11","home":"Italia","away":"Inglaterra","hs":1,"as":1,"venue":"Wembley Stadium","nota":"Empate en el tiempo jugado: se definió en penales."},{"id":"fut-3943077","sport":"fut","comp":"Copa América 2024","stage":"Final","date":"2024-07-15","home":"Argentina","away":"Colombia","hs":1,"as":0,"venue":"Hard Rock Stadium","nota":""}]},"2026-12-10":{"date":"2026-12-10","sport":"nba","sport_name":"NBA","theme":"NBA: finales","fuente":"ESPN","games":[{"id":"nba-300606013","sport":"nba","comp":"Playoffs NBA 2010","stage":"Finales de la NBA · Juego 2","date":"2010-06-07","home":"Los Angeles Lakers","away":"Boston Celtics","hs":94,"as":103,"venue":"crypto.com Arena","nota":""},{"id":"nba-310609006","sport":"nba","comp":"Playoffs NBA 2011","stage":"Finales de la NBA · Juego 5","date":"2011-06-10","home":"Dallas Mavericks","away":"Miami Heat","hs":112,"as":103,"venue":"American Airlines Center","nota":""},{"id":"nba-400954513","sport":"nba","comp":"Playoffs NBA 2017","stage":"Finales de la NBA · Juego 4","date":"2017-06-10","home":"Cleveland Cavaliers","away":"Golden State Warriors","hs":137,"as":116,"venue":"Rocket Arena","nota":""}]},"2026-12-11":{"date":"2026-12-11","sport":"mlb","sport_name":"MLB","theme":"MLB: Serie Mundial y de Campeonato","fuente":"MLB Stats API","games":[{"id":"mlb-67823","sport":"mlb","comp":"Serie Mundial 1983","stage":"Juego 2","date":"1983-10-12","home":"Baltimore Orioles","away":"Philadelphia Phillies","hs":4,"as":1,"venue":"Memorial Stadium","nota":""},{"id":"mlb-68083","sport":"mlb","comp":"Serie de Campeonato de la Liga Americana 1997","stage":"Juego 3","date":"1997-10-11","home":"Cleveland Indians","away":"Baltimore Orioles","hs":2,"as":1,"venue":"Jacobs Field","nota":""},{"id":"mlb-68113","sport":"mlb","comp":"Serie de Campeonato de la Liga Nacional 1998","stage":"Juego 2","date":"1998-10-08","home":"Atlanta Braves","away":"San Diego Padres","hs":0,"as":3,"venue":"Turner Field","nota":""}]}};
+
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
+    /*isac-lock-future*/
+    (function () {
+      try {
+        const idx = EMBEDDED_INDEX.filter(i => i.date <= todayStr);
+        if (!idx.length) return;
+        EMBEDDED_INDEX.splice(0, EMBEDDED_INDEX.length, ...idx);
+        Object.keys(EMBEDDED_PUZZLES).forEach(k => { if (k > todayStr) delete EMBEDDED_PUZZLES[k]; });
+      } catch (e) { console.warn('lock-future', e); }
+    })();
+    (function scheduleMidnightRefresh() {
+      try {
+        const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+        const p = {};
+        fmt.formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+        const secNow = (parseInt(p.hour, 10) % 24) * 3600 + parseInt(p.minute, 10) * 60 + parseInt(p.second, 10);
+        setTimeout(() => { location.reload(); }, (86400 - secNow + 2) * 1000);
+      } catch (e) {}
+    })();
+
+    function setBotMood(mood) {
+      const img = document.getElementById('isacbot-img');
+      if (!img) return;
+      const candidates = [`../assets/ISACLOGOS/${mood}.webp`, `assets/ISACLOGOS/${mood}.webp`];
+      let idx = 0;
+      img.onload = () => { img.hidden = false; img.classList.remove('bounce'); void img.offsetWidth; img.classList.add('bounce'); };
+      img.onerror = () => { idx++; if (idx < candidates.length) img.src = candidates[idx]; else img.hidden = true; };
+      img.src = candidates[0];
+    }
+
+    let puzzle = null;
+    let guesses = [];     // por partido: lista de intentos
+    let vistos = 0;       // partidos ya cerrados y vistos (el jugador tocó «Siguiente»)
+    let draft = null;     // intento en edición
+    let elapsed = 0, timer = null, scoreSubmitted = false, leaderboard = [], toastTimer = null;
+
+    function getDeviceId() {
+      let id = localStorage.getItem('isac_device_id');
+      if (!id) {
+        id = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
+          : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });
+        localStorage.setItem('isac_device_id', id);
+      }
+      return id;
+    }
+    const fmtTime = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    const startTimer = () => { if (!timer) timer = setInterval(() => { elapsed++; document.getElementById('hud-time').textContent = fmtTime(elapsed); }, 1000); };
+    const stopTimer = () => { if (timer) clearInterval(timer); timer = null; };
+    function showToast(msg, type = '') {
+      const bar = document.getElementById('toast-bar');
+      bar.innerHTML = `<div class="toast-msg ${type}">${msg}</div>`;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { bar.innerHTML = ''; }, 2400);
+    }
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const fechaLarga = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${+m[3]} ${MESES[+m[2] - 1]} ${m[1]}` : (d || ''); };
+    const UNIDAD = { fut: 'goles', mlb: 'carreras', nfl: 'puntos', nba: 'puntos' };
+
+    /* ---------- reglas ---------- */
+    const juegos = () => puzzle.games;
+    const ganador = g => g.hs > g.as ? g.home : g.as > g.hs ? g.away : null;
+    const margen = g => Math.abs(g.hs - g.as);
+    function esExacto(g, x) {
+      if (g.sport === 'f1') return x.p.every((n, i) => n === g.podio[i]);
+      if (g.sport === 'nba') return x.w === ganador(g) && x.m === margen(g);
+      return x.h === g.hs && x.a === g.as;
+    }
+    function parcial(g, x) {
+      if (g.sport === 'f1') return x.p.reduce((s, n, i) => s + (n === g.podio[i] ? 30 : g.podio.includes(n) ? 10 : 0), 0);
+      if (g.sport === 'nba') { const d = x.w === ganador(g) ? Math.abs(x.m - margen(g)) : x.m + margen(g); return Math.max(0, 90 - 6 * d); }
+      const d = Math.abs(x.h - g.hs) + Math.abs(x.a - g.as);
+      return Math.max(0, 90 - (g.sport === 'nfl' ? 6 : 30) * d);
+    }
+    const terminado = i => { const gs = guesses[i] || []; return gs.some(x => esExacto(juegos()[i], x)) || gs.length >= INTENTOS; };
+    function ptsJuego(i) {
+      const g = juegos()[i], gs = guesses[i] || [];
+      const k = gs.findIndex(x => esExacto(g, x));
+      if (k >= 0) return PTS_EXACTO[k];
+      if (gs.length < INTENTOS) return 0;
+      return Math.max(0, ...gs.map(x => parcial(g, x)));
+    }
+    const isGameOver = () => juegos().every((_, i) => terminado(i)) && vistos >= juegos().length;
+    const calcScore = () => juegos().reduce((s, _, i) => s + (terminado(i) ? ptsJuego(i) : 0), 0);
+    const totalIntentos = () => guesses.reduce((s, gs) => s + (gs || []).length, 0);
+    const actual = () => Math.min(vistos, juegos().length - 1);
+
+    function saveLocal() {
+      localStorage.setItem(`isac_score_guesser_v1_${puzzle.date}`, JSON.stringify({ guesses, vistos, elapsed, scoreSubmitted, done: isGameOver(), score: calcScore() }));
+    }
+
+    async function fetchLeaderboard(dateStr) {
+      leaderboard = [];
+      try {
+        const url = `${SUPABASE_URL}/rest/v1/game_scores?select=nickname,score,attempts,time_seconds,device_id&game_id=eq.${GAME_ID}&puzzle_date=eq.${dateStr}&order=score.desc,time_seconds.asc&limit=10`;
+        const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+        if (res.ok) leaderboard = await res.json();
+      } catch (e) { console.warn('No se pudo cargar el ranking remoto:', e); }
+    }
+
+    async function init() {
+      setBotMood('saluda');
+      const sel = document.getElementById('date-select');
+      EMBEDDED_INDEX.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.date;
+        opt.textContent = `${item.date} ${item.date === todayStr ? '(Hoy)' : ''}`;
+        sel.appendChild(opt);
+      });
+      const hasToday = EMBEDDED_INDEX.some(item => item.date === todayStr);
+      const initialDate = hasToday ? todayStr : EMBEDDED_INDEX[0].date;
+      sel.value = initialDate;
+      sel.onchange = () => loadDay(sel.value);
+      await loadDay(initialDate);
+    }
+    window.goToday = async () => {
+      const hasToday = EMBEDDED_INDEX.some(item => item.date === todayStr);
+      const targetDate = hasToday ? todayStr : EMBEDDED_INDEX[0].date;
+      document.getElementById('date-select').value = targetDate;
+      await loadDay(targetDate);
+    };
+    window.refreshBoard = async () => { await fetchLeaderboard(puzzle.date); renderAll(); };
+
+    async function loadDay(dateStr) {
+      stopTimer();
+      document.getElementById('date-select').value = dateStr;
+      puzzle = EMBEDDED_PUZZLES[dateStr];
+      const saved = JSON.parse(localStorage.getItem(`isac_score_guesser_v1_${puzzle.date}`) || 'null');
+      guesses = juegos().map((_, i) => (saved && saved.guesses && saved.guesses[i]) || []);
+      vistos = saved ? Math.min(saved.vistos || 0, juegos().length) : 0;
+      elapsed = saved ? (saved.elapsed || 0) : 0;
+      scoreSubmitted = saved ? !!saved.scoreSubmitted : false;
+      draft = null;
+      document.getElementById('theme-pill').textContent = puzzle.theme;
+      document.getElementById('hud-time').textContent = fmtTime(elapsed);
+      const banner = document.getElementById('archive-banner'), btnToday = document.getElementById('btn-today');
+      if (puzzle.date !== todayStr) {
+        banner.innerHTML = `<span>Estás jugando en <strong>Modo Archivo (${puzzle.date})</strong>. Esta partida no suma al ranking diario.</span><button class="btn-today" onclick="goToday()">Volver a Hoy</button>`;
+        banner.classList.remove('hidden'); btnToday.classList.remove('hidden');
+      } else { banner.classList.add('hidden'); btnToday.classList.add('hidden'); }
+      await fetchLeaderboard(puzzle.date);
+      if (leaderboard.some(r => r.device_id === getDeviceId())) scoreSubmitted = true;
+      setBotMood(isGameOver() ? 'celebracion' : 'saluda');
+      renderAll();
+      if (!isGameOver() && totalIntentos() > 0) startTimer();
+    }
+
+    /* ---------- intento en edición ---------- */
+    function nuevoDraft(i) {
+      const g = juegos()[i], gs = guesses[i] || [], prev = gs[gs.length - 1];
+      if (g.sport === 'f1') return { p: [null, null, null], sel: 0 };
+      if (g.sport === 'nba') return prev ? { w: prev.w, m: prev.m } : { w: null, m: 8 };
+      if (prev) return { h: prev.h, a: prev.a };
+      return g.sport === 'nfl' ? { h: 20, a: 20 } : g.sport === 'mlb' ? { h: 3, a: 3 } : { h: 1, a: 1 };
+    }
+    const TOPE = { fut: 15, mlb: 30, nfl: 75, nba: 70 };
+    window.paso = (campo, d) => {
+      const g = juegos()[actual()];
+      draft[campo] = Math.max(campo === 'm' ? 1 : 0, Math.min(TOPE[g.sport], (draft[campo] || 0) + d));
+      renderCard();
+    };
+    window.elegirGanador = (k) => { const g = juegos()[actual()]; draft.w = k === 'h' ? g.home : g.away; renderCard(); };
+    window.slot = (k) => {
+      if (draft.p[k]) { draft.p[k] = null; }
+      draft.sel = k;
+      renderCard();
+    };
+    window.piloto = (idx) => {
+      const g = juegos()[actual()], n = g.opciones[idx];
+      if (draft.p.includes(n)) return;
+      let k = draft.p[draft.sel] == null ? draft.sel : draft.p.indexOf(null);
+      if (k < 0) k = draft.sel;
+      draft.p[k] = n;
+      const sig = draft.p.indexOf(null);
+      draft.sel = sig < 0 ? k : sig;
+      renderCard();
+    };
+    const listo = () => { const g = juegos()[actual()]; return g.sport === 'f1' ? draft.p.every(Boolean) : g.sport === 'nba' ? !!draft.w : true; };
+
+    /* ---------- pistas y marcas de cada intento ---------- */
+    const flecha = (v, real) => v === real ? ['✓', 'ok'] : real > v ? ['▲', 'mid'] : ['▼', 'mid'];
+    function filaIntento(g, x, k) {
+      if (g.sport === 'f1') {
+        return `<div class="sg-int"><span class="n">${k + 1}.</span>${x.p.map((n, i) => `<span class="ch ${n === g.podio[i] ? 'ok' : g.podio.includes(n) ? 'mid' : 'no'}">P${i + 1} ${esc(apellido(n))}</span>`).join('')}</div>`;
+      }
+      if (g.sport === 'nba') {
+        const okW = x.w === ganador(g), f = okW ? flecha(x.m, margen(g)) : ['', 'no'];
+        return `<div class="sg-int"><span class="n">${k + 1}.</span><span class="ch ${okW ? 'ok' : 'no'}">${esc(x.w)} ${okW ? '✓' : '✗'}</span><span class="ch ${okW ? f[1] : 'no'}">por ${x.m} ${okW ? f[0] : ''}</span></div>`;
+      }
+      const fh = flecha(x.h, g.hs), fa = flecha(x.a, g.as);
+      return `<div class="sg-int"><span class="n">${k + 1}.</span><span class="ch ${fh[1]}">${esc(g.home)} ${x.h} ${fh[0]}</span><span class="ch ${fa[1]}">${esc(g.away)} ${x.a} ${fa[0]}</span></div>`;
+    }
+    const apellido = n => { const p = String(n).split(' '); return p.length > 1 ? p.slice(1).join(' ') : n; };
+    function pista(g, nIntentos) {
+      const out = [];
+      if (nIntentos >= 1) {
+        if (g.sport === 'f1') out.push(`El ganador corría para ${esc(g.equipo_ganador)}.`);
+        else if (ganador(g)) out.push(`Ganó ${esc(ganador(g))}.`);
+        else out.push(esc(g.nota || 'Terminó empatado.'));
+      }
+      if (nIntentos >= 2) {
+        if (g.sport === 'f1') out.push(g.grid_ganador ? `Arrancó desde P${g.grid_ganador}.` : 'Arrancó desde el pit lane.');
+        else out.push(`En total: ${g.hs + g.as} ${UNIDAD[g.sport]}.`);
+      }
+      return out.join(' ');
+    }
+    function marcadorReal(g) {
+      if (g.sport === 'f1') return `Podio: ${g.podio.map((n, i) => `P${i + 1} ${n}`).join(' · ')}`;
+      return `${g.home} ${g.hs} - ${g.as} ${g.away}`;
+    }
+
+    /* ---------- pintar ---------- */
+    function renderCard() {
+      const i = actual(), g = juegos()[i], gs = guesses[i] || [], fin = terminado(i);
+      const card = document.getElementById('sg-card');
+      let h = '';
+      if (!fin) {
+        if (g.sport === 'f1') {
+          h += `<div class="sg-podio">${[0, 1, 2].map(k => `<button type="button" class="sg-slot ${draft.sel === k ? 'on' : ''}" onclick="slot(${k})"><b>P${k + 1}</b>${draft.p[k] ? esc(draft.p[k]) : 'Elige'}</button>`).join('')}</div>`;
+          h += `<div class="sg-pilotos">${g.opciones.map((n, k) => `<button type="button" onclick="piloto(${k})" ${draft.p.includes(n) ? 'disabled' : ''}>${esc(n)}</button>`).join('')}</div>`;
+        } else if (g.sport === 'nba') {
+          h += `<div class="sg-win"><button type="button" class="${draft.w === g.home ? 'on' : ''}" onclick="elegirGanador('h')">Ganó ${esc(g.home)}</button><button type="button" class="${draft.w === g.away ? 'on' : ''}" onclick="elegirGanador('a')">Ganó ${esc(g.away)}</button></div>`;
+          h += `<div class="sg-team"><div class="nm"><small>MARGEN</small>por cuántos puntos</div><div class="sg-step"><button type="button" onclick="paso('m',-5)">−5</button><button type="button" onclick="paso('m',-1)">−</button><span class="val">${draft.m}</span><button type="button" onclick="paso('m',1)">+</button><button type="button" onclick="paso('m',5)">+5</button></div></div>`;
+        } else {
+          const big = g.sport === 'nfl';
+          const step = (c) => `<div class="sg-step">${big ? `<button type="button" onclick="paso('${c}',-7)">−7</button><button type="button" onclick="paso('${c}',-3)">−3</button>` : ''}<button type="button" onclick="paso('${c}',-1)">−</button><span class="val">${draft[c]}</span><button type="button" onclick="paso('${c}',1)">+</button>${big ? `<button type="button" onclick="paso('${c}',3)">+3</button><button type="button" onclick="paso('${c}',7)">+7</button>` : ''}</div>`;
+          h += `<div class="sg-team"><div class="nm"><small>${g.sport === 'fut' ? 'LOCAL' : 'LOCAL'}</small>${esc(g.home)}</div>${step('h')}</div>`;
+          h += `<div class="sg-team"><div class="nm"><small>VISITA</small>${esc(g.away)}</div>${step('a')}</div>`;
+        }
+      } else {
+        const pts = ptsJuego(i), ok = gs.some(x => esExacto(g, x));
+        h += `<div class="sg-res ${ok ? 'ok' : 'no'}">${esc(marcadorReal(g))}<small>${ok ? `¡Exacto en el intento ${gs.findIndex(x => esExacto(g, x)) + 1}!` : 'No lo atinaste exacto.'} +${pts} pts${g.nota && g.sport !== 'f1' ? ' · ' + esc(g.nota) : ''}</small></div>`;
+      }
+      if (gs.length) h += `<div class="sg-intentos">${gs.map((x, k) => filaIntento(g, x, k)).join('')}</div>`;
+      if (!fin && gs.length) h += `<div class="sg-pista">💡 ${pista(g, gs.length)}</div>`;
+      card.innerHTML = h;
+      const btn = document.getElementById('sg-btn');
+      if (fin) {
+        btn.textContent = i < juegos().length - 1 ? 'Siguiente partido ▸' : 'Ver resultado final';
+        btn.disabled = false;
+      } else {
+        btn.textContent = `Enviar intento ${gs.length + 1} de ${INTENTOS}`;
+        btn.disabled = !listo();
+      }
+    }
+
+    function renderAll() {
+      const over = isGameOver(), i = actual(), g = juegos()[i];
+      document.getElementById('hud-score').textContent = calcScore();
+      document.getElementById('hud-game').textContent = `${Math.min(i + 1, juegos().length)} / ${juegos().length}`;
+      document.getElementById('sg-pasos').innerHTML = juegos().map((_, k) => `<span class="${k < vistos ? 'fin' : k === i && !over ? 'now' : ''}">${k < vistos || (k === i && terminado(k)) ? ptsJuego(k) : k + 1}</span>`).join('');
+      const tipo = g.sport === 'f1' ? 'Adivina el podio' : g.sport === 'nba' ? 'Adivina quién ganó y por cuánto' : 'Adivina el marcador exacto';
+      document.getElementById('sg-ctx').innerHTML = `<b>${esc(g.stage || g.comp)}</b><small>${esc(g.comp)} · ${fechaLarga(g.date)}${g.venue ? ' · ' + esc(g.venue) : ''}</small><small>${tipo}</small>`;
+      document.getElementById('sg-fuente').textContent = `Datos: ${puzzle.fuente}${g.sport === 'fut' ? ' · el marcador incluye la prórroga' : ''}`;
+      if (!draft || draft._i !== i) { draft = nuevoDraft(i); draft._i = i; }
+      document.getElementById('sg-board').classList.toggle('hidden', over);
+      if (!over) renderCard();
+      renderSummary();
+    }
+
+    window.accion = () => {
+      const i = actual(), g = juegos()[i];
+      if (terminado(i)) {
+        vistos = Math.min(juegos().length, i + 1);
+        draft = null;
+        saveLocal();
+        if (isGameOver()) { stopTimer(); setBotMood('celebracion'); } else setBotMood('pensativo');
+        renderAll();
+        return;
+      }
+      if (!listo()) return;
+      startTimer();
+      const x = g.sport === 'f1' ? { p: draft.p.slice() } : g.sport === 'nba' ? { w: draft.w, m: draft.m } : { h: draft.h, a: draft.a };
+      guesses[i] = (guesses[i] || []).concat([x]);
+      const ok = esExacto(g, x);
+      if (ok) { setBotMood('celebracion'); showToast(`¡Exacto! +${PTS_EXACTO[guesses[i].length - 1]} pts`, 'ok'); }
+      else if (terminado(i)) { setBotMood('facepalm'); showToast(`Se acabaron los intentos: +${ptsJuego(i)} pts por cercanía.`, 'warn'); }
+      else { setBotMood('pensativo'); showToast('Casi… revisa la pista.', 'warn'); }
+      draft = nuevoDraft(i); draft._i = i;
+      saveLocal();
+      renderAll();
+    };
+
+    /*isac-share*/
+    function _isacShareCopy(text) {
+      const ok = () => showToast('¡Resultado copiado al portapapeles!', 'ok');
+      const fallback = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok();
+        } catch (e) { console.warn('share', e); }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
+      else fallback();
+    }
+    function emojiJuego(i) {
+      const g = juegos()[i], k = (guesses[i] || []).findIndex(x => esExacto(g, x));
+      return k === 0 ? '🎯' : k === 1 ? '🟩' : k === 2 ? '🟨' : '🟥';
+    }
+    const emojis = () => juegos().map((_, i) => emojiJuego(i)).join('');
+    window.shareResult = () => {
+      const exactos = juegos().filter((g, i) => (guesses[i] || []).some(x => esExacto(g, x))).length;
+      const text = `🏟️ ISAC Score Guesser — ${puzzle.theme}\n${emojis()}\n✅ ${exactos}/${juegos().length} · ⭐ ${calcScore()} pts · ⏱ ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}\n\nhttps://militomtzc-lang.github.io/simuladores-web/score-guesser/`;
+      _isacShareCopy(text);
+      return text;
+    };
+
+    function recapHTML() {
+      return `<ul class="recap-list">${juegos().map((g, i) => `<li>${emojiJuego(i)} <span><b>${esc(g.stage || g.comp)}</b> · ${esc(marcadorReal(g))}</span><span class="v">+${ptsJuego(i)}</span></li>`).join('')}</ul>`;
+    }
+
+    function renderSummary() {
+      const sumCard = document.getElementById('summary-card');
+      if (!isGameOver()) { sumCard.classList.add('hidden'); return; }
+      stopTimer();
+      const isArchive = puzzle.date !== todayStr, myId = getDeviceId();
+      const savedNick = localStorage.getItem('isac_player_nickname') || '';
+      const pts = calcScore();
+      sumCard.classList.remove('hidden');
+      sumCard.innerHTML = `
+        <h2>¡Reto completado!</h2>
+        <p><strong>${pts} pts</strong> de 900 con ${totalIntentos()} intentos en <strong>${fmtTime(elapsed)}</strong>.</p>
+        <div class="emoji-recap">${emojis()}</div>
+        <div><button class="btn-share" onclick="shareResult()">Compartir resultado 📋</button></div>
+        ${!isArchive && !scoreSubmitted && pts > 0 ? `
+          <div style="margin:1rem 0;">
+            <input id="nick-input" class="nick-input" value="${esc(savedNick)}" placeholder="Tu nickname..." maxlength="18" />
+            <button id="submit-btn" class="btn-primary" onclick="saveScore()">Guardar en Scoreboard</button>
+            <div id="submit-err" class="err-msg"></div>
+          </div>` : ''}
+        <div class="sg-recap">${recapHTML()}</div>
+        <div class="board-header">
+          <h3 style="margin:0;">Ranking Global (${puzzle.date}) — Score Guesser</h3>
+          <button class="btn-sec" onclick="refreshBoard()">Actualizar ranking</button>
+        </div>
+        ${leaderboard.length ? `
+          <table>
+            <thead><tr><th>#</th><th>Jugador</th><th>Intentos</th><th>Tiempo</th><th>Puntos</th></tr></thead>
+            <tbody>
+              ${leaderboard.map((r, i) => `
+                <tr class="${r.device_id === myId ? 'me' : ''}">
+                  <td>${i + 1}</td><td>${esc(r.nickname)} ${r.device_id === myId ? '(Tú)' : ''}</td>
+                  <td>${r.attempts}</td><td>${fmtTime(r.time_seconds)}</td><td><strong>${r.score}</strong></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>` : '<p style="color:#475569;font-size:0.9rem;">Aún no hay scores registrados hoy. ¡Sé el primero!</p>'}
+      `;
+    }
+
+    window.saveScore = async () => {
+      /*isac-score-guard*/ const _hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }); if (puzzle.date !== _hoy) { console.warn('[guard] score no registrado: dia no vigente'); const _ge = document.getElementById('submit-err'); if (_ge) _ge.textContent = 'Este dia ya no esta vigente: tu puntaje no se registro.'; return; }
+      const nickInput = document.getElementById('nick-input'), errEl = document.getElementById('submit-err'), btn = document.getElementById('submit-btn');
+      const nick = nickInput.value.trim();
+      if (nick.length < 2) { errEl.textContent = 'Escribe un nickname de al menos 2 caracteres.'; return; }
+      btn.disabled = true; btn.textContent = 'Guardando...'; errEl.textContent = '';
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/game_scores`, {
+          method: 'POST',
+          headers: { ...SB_HEADERS, Prefer: 'return=minimal' },
+          body: JSON.stringify({ game_id: GAME_ID, puzzle_date: puzzle.date, nickname: nick, device_id: getDeviceId(),
+            score: calcScore(), attempts: totalIntentos(), time_seconds: Math.max(1, elapsed) })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          if (errData.code === '23505') throw new Error('Ya registraste tu resultado hoy desde este dispositivo.');
+          throw new Error(errData.message || 'Error al guardar puntaje.');
+        }
+        localStorage.setItem('isac_player_nickname', nick);
+        scoreSubmitted = true;
+        saveLocal();
+        await fetchLeaderboard(puzzle.date);
+        renderAll();
+      } catch (e) {
+        errEl.textContent = e.message;
+        btn.disabled = false; btn.textContent = 'Guardar en Scoreboard';
+      }
+    };
+
+    init();
+  </script>
+</body>
+</html>

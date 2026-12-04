@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="es">
+<head>
+<script src="../isac-progreso.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ISAC Labs · Higher or Lower</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Darker+Grotesque:wght@700;800&family=Sora:wght@400;600;700;800&display=swap" />
+  <style>
+    :root {
+      --green-dark: #00593f;
+      --green-main: #007554;
+      --green-light: #ecfdf5;
+      --green-border: #a7f3d0;
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border-subtle: #e2e8f0;
+      --ok: #16a34a;
+      --bad: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg-page); color: var(--text-main); font-family: 'Sora', sans-serif; }
+    .wrapper { max-width: 900px; margin: 0 auto; padding: 1.75rem 1rem 3rem; }
+    .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .back-link { font-size: 0.8rem; font-weight: 700; color: var(--green-dark); text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 999px; background: var(--green-light); border: 1px solid var(--green-border); }
+    .back-link:hover { background: #d1fae5; }
+    .game-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.25rem; border-bottom: 2px solid var(--border-subtle); padding-bottom: 1.1rem; }
+    .title-row { display: flex; align-items: center; gap: 0.9rem; }
+    .isacbot-wrap { position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+    .isacbot-img { width: 74px; height: 74px; object-fit: contain; transition: transform 0.2s ease; }
+    .isacbot-img.bounce { animation: botBounce 0.45s ease; }
+    @keyframes botBounce { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.12) rotate(-3deg); } }
+    .badge { display: inline-block; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--green-dark); background: var(--green-light); border: 1px solid var(--green-border); padding: 0.2rem 0.6rem; border-radius: 999px; font-weight: 700; }
+    h1 { font-family: 'Darker Grotesque', sans-serif; font-size: 3rem; font-weight: 800; line-height: 1; margin: 0.3rem 0 0.15rem; color: var(--green-dark); }
+    .subtitle { color: var(--text-muted); margin: 0; font-size: 0.88rem; }
+    .theme-pill { display: inline-block; margin-top: 0.45rem; font-size: 0.78rem; font-weight: 700; color: var(--green-dark); background: var(--green-light); border: 1px solid var(--green-border); padding: 0.22rem 0.65rem; border-radius: 8px; }
+    .hud { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: stretch; }
+    .hud-box { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 0.5rem 0.9rem; display: flex; flex-direction: column; justify-content: center; min-width: 80px; }
+    .hud-label { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 0.08em; font-weight: 600; }
+    .hud-value { font-family: 'Darker Grotesque', sans-serif; font-size: 1.55rem; font-weight: 800; color: var(--green-dark); line-height: 1.1; white-space: nowrap; }
+    select { background: transparent; color: var(--text-main); border: none; font-family: 'Sora', sans-serif; font-size: 0.85rem; font-weight: 600; margin-top: 0.2rem; cursor: pointer; }
+    .btn-today { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green-border); border-radius: 10px; padding: 0.5rem 0.95rem; font-family: 'Sora', sans-serif; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+    .archive-banner { background: #fefce8; border: 1px solid #fde047; color: #854d0e; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .toast-bar { min-height: 36px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.5rem; }
+    .toast-msg { background: #0f172a; color: #ffffff; padding: 0.45rem 1rem; border-radius: 999px; font-size: 0.84rem; font-weight: 600; animation: popIn 0.2s ease; }
+    .toast-msg.warn { background: #b45309; }
+    .toast-msg.ok { background: var(--green-dark); }
+    @keyframes popIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* tablero */
+    .hl-board { display: flex; flex-direction: column; gap: 0.8rem; }
+    .hl-q { text-align: center; font-weight: 800; font-size: 1.05rem; line-height: 1.3; color: var(--text-main); }
+    .hl-q small { display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); margin-top: 0.15rem; }
+    .hl-prog { display: flex; justify-content: center; gap: 6px; }
+    .hl-prog span { width: 22px; height: 8px; border-radius: 99px; background: #e2e8f0; }
+    .hl-prog span.ok { background: var(--ok); } .hl-prog span.bad { background: var(--bad); } .hl-prog span.now { background: var(--green-dark); opacity: .45; }
+    .hl-cards { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.8rem; align-items: stretch; }
+    .hl-card { background: var(--bg-card); border: 1.5px solid #cbd5e1; border-radius: 16px; padding: 1.1rem 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 210px; gap: 0.35rem; position: relative; overflow: hidden; }
+    .hl-card.ref { border-color: var(--green-border); background: linear-gradient(180deg, #ffffff 0%, var(--green-light) 100%); }
+    .hl-card.ret.ok { border-color: var(--ok); box-shadow: 0 0 0 3px #bbf7d0; }
+    .hl-card.ret.bad { border-color: var(--bad); box-shadow: 0 0 0 3px #fecaca; }
+    .hl-tag { font-size: 0.68rem; letter-spacing: 0.1em; font-weight: 700; color: var(--text-muted); }
+    .hl-nombre { font-family: 'Darker Grotesque', sans-serif; font-weight: 800; font-size: 1.9rem; line-height: 1.02; color: var(--text-main); overflow-wrap: break-word; }
+    .hl-meta { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); line-height: 1.3; }
+    .hl-valor { font-family: 'Darker Grotesque', sans-serif; font-weight: 800; font-size: 3.1rem; line-height: 1; color: var(--green-dark); margin-top: 0.2rem; }
+    .hl-valor small { font-family: 'Sora', sans-serif; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-left: 0.25rem; }
+    .hl-valor.oculto { color: #94a3b8; }
+    .hl-valor.ok { color: var(--ok); } .hl-valor.bad { color: var(--bad); }
+    .hl-vs { align-self: center; width: 46px; height: 46px; border-radius: 50%; background: var(--green-dark); color: #fff; font-weight: 800; font-size: 0.85rem; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0,89,63,.25); }
+    .hl-dock { display: flex; gap: 0.7rem; justify-content: center; }
+    .hl-btn { flex: 1; max-width: 260px; min-height: 56px; border-radius: 14px; border: 0; font-family: 'Sora', sans-serif; font-weight: 800; font-size: 1.05rem; cursor: pointer; color: #fff; touch-action: manipulation; }
+    .hl-btn.mas { background: var(--green-dark); } .hl-btn.menos { background: #1e293b; }
+    .hl-btn:disabled { opacity: .45; cursor: default; }
+    .hl-btn:not(:disabled):active { transform: scale(.98); }
+    .hl-fuente { text-align: center; font-size: 0.72rem; color: #94a3b8; }
+    @media (max-width: 560px) {
+      .isacbot-img { width: 58px; height: 58px; }
+      .hl-cards { grid-template-columns: 1fr; gap: 0.5rem; }
+      .hl-vs { width: 36px; height: 36px; margin: -0.9rem auto; z-index: 2; position: relative; }
+      .hl-card { min-height: 150px; }
+      .hl-nombre { font-size: 1.6rem; } .hl-valor { font-size: 2.5rem; }
+    }
+
+    .summary-card { margin-top: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-subtle); border-top: 4px solid var(--green-dark); border-radius: 12px; padding: 1.5rem; }
+    .summary-card h2 { margin: 0 0 0.35rem; color: var(--green-dark); }
+    .emoji-recap { font-size: 1.35rem; letter-spacing: 0.12em; line-height: 1.35; margin: 0.75rem 0; }
+    .recap-list { margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem; }
+    .recap-list li { display: flex; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--border-subtle); }
+    .recap-list b { font-weight: 700; } .recap-list span.v { margin-left: auto; font-weight: 800; white-space: nowrap; }
+    .board-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+    .nick-input { background: #ffffff; border: 1.5px solid #cbd5e1; color: var(--text-main); padding: 0.7rem 1rem; border-radius: 8px; font-family: 'Sora', sans-serif; margin-right: 0.5rem; font-size: 16px; }
+    .btn-sec { background: #ffffff; color: var(--text-main); border: 1.5px solid #cbd5e1; padding: 0.7rem 1.2rem; border-radius: 999px; font-family: 'Sora', sans-serif; font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+    .btn-primary { background: var(--green-dark); color: #ffffff; border: none; padding: 0.75rem 1.45rem; border-radius: 999px; font-weight: 700; font-size: 0.88rem; cursor: pointer; font-family: 'Sora', sans-serif; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.9rem; }
+    th { background: #f1f5f9; color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase; }
+    th, td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border-subtle); text-align: left; }
+    tr.me { background: var(--green-light); }
+    .err-msg { color: #dc2626; font-size: 0.85rem; margin-top: 0.5rem; }
+    .hidden { display: none !important; }
+    /*isac-share-css*/
+    .btn-share { background: #00593f; color: #fff; border: none; border-radius: 999px; padding: 0.75rem 1.5rem; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.88rem; cursor: pointer; margin-top: 0.75rem; }
+    .btn-share:hover { background: #007554; }
+  </style>
+</head>
+<body>
+  <section class="wrapper">
+    <div class="top-nav">
+      <a class="back-link" href="../">← Hub ISAC Games</a>
+    </div>
+    <header class="game-header">
+      <div class="title-row">
+        <div class="isacbot-wrap"><img id="isacbot-img" class="isacbot-img" alt="ISACBOT" hidden /></div>
+        <div>
+          <span class="badge">ISAC LABS · SPORTS ANALYTICS</span>
+          <h1>HIGHER OR LOWER</h1>
+          <p class="subtitle">¿El retador tuvo más o menos? 10 rondas, 3 vidas.</p>
+          <span id="theme-pill" class="theme-pill"></span>
+        </div>
+      </div>
+      <div class="hud">
+        <div class="hud-box"><span class="hud-label">PUNTOS</span><span id="hud-score" class="hud-value">0</span></div>
+        <div class="hud-box"><span class="hud-label">VIDAS</span><span id="hud-lives" class="hud-value">❤❤❤</span></div>
+        <div class="hud-box"><span class="hud-label">TIEMPO</span><span id="hud-time" class="hud-value">00:00</span></div>
+        <div class="hud-box"><span class="hud-label">ARCHIVO</span><select id="date-select"></select></div>
+        <button id="btn-today" class="btn-today hidden" onclick="goToday()">Ir a Hoy</button>
+      </div>
+    </header>
+
+    <div id="archive-banner" class="archive-banner hidden"></div>
+    <div id="toast-bar" class="toast-bar"></div>
+
+    <div id="hl-board" class="hl-board">
+      <div id="hl-q" class="hl-q"></div>
+      <div id="hl-prog" class="hl-prog"></div>
+      <div class="hl-cards">
+        <div id="hl-ref" class="hl-card ref"></div>
+        <div class="hl-vs">VS</div>
+        <div id="hl-ret" class="hl-card ret"></div>
+      </div>
+      <div id="hl-dock" class="hl-dock">
+        <button id="btn-mas" class="hl-btn mas" onclick="answer('mas')">▲ Más</button>
+        <button id="btn-menos" class="hl-btn menos" onclick="answer('menos')">▼ Menos</button>
+      </div>
+      <div id="hl-fuente" class="hl-fuente"></div>
+    </div>
+
+    <div id="summary-card" class="summary-card hidden"></div>
+  </section>
+
+  <script>
+    const SUPABASE_URL = "https://jssdaxtpmonhilbyugsw.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_jqW3J8NzJH7rEGRht4L49Q_V9oTDcRo";
+    const SB_HEADERS = {
+      apikey: SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      ...(SUPABASE_KEY.startsWith('eyJ') ? { Authorization: `Bearer ${SUPABASE_KEY}` } : {})
+    };
+    const GAME_ID = 'higher_lower';
+    const RONDAS = 10, VIDAS = 3;
+
+    const EMBEDDED_INDEX = [{"date":"2026-12-11","theme":"MLB: Carreras producidas en la temporada"},{"date":"2026-12-10","theme":"NFL: Recepciones en la temporada"},{"date":"2026-12-09","theme":"Fútbol: Goles de liga en la temporada (5 grandes ligas)"},{"date":"2026-12-08","theme":"NBA: Rebotes por partido en la temporada"},{"date":"2026-12-07","theme":"Fórmula 1: Puntos de piloto en la temporada (desde 2010)"},{"date":"2026-12-06","theme":"NHL: Goles en la temporada"},{"date":"2026-12-05","theme":"MLB: Ponches de pitcher en la temporada"},{"date":"2026-12-04","theme":"NFL: Capturas (sacks) en la temporada"}];
+    const EMBEDDED_PUZZLES = {"2026-12-04":{"date":"2026-12-04","sport":"nfl","sport_name":"NFL","cat":"nfl_sack","q":"Capturas (sacks) en la temporada","unit":"sacks","dec":1,"fuente":"nflverse","items":[["Greg Hardy","Panthers","2012",11.0],["Connor Barwin","Eagles","2014",14.5],["LaMarr Woodley","Steelers","2008",11.5],["Robert Mathis","Colts","2013",19.5],["Khalil Mack","Chargers","2023",17.0],["Haason Reddick","Eagles","2022",16.0],["Justin Houston","Chiefs","2014",22.0],["Michael Strahan","Giants","2001",22.5],["Aaron Donald","Rams","2018",20.5],["J.J. Watt","Texans","2012",20.5],["Jared Allen","Vikings","2011",22.0]]},"2026-12-05":{"date":"2026-12-05","sport":"mlb","sport_name":"MLB","cat":"mlb_so","q":"Ponches de pitcher en la temporada","unit":"K","dec":0,"fuente":"Lahman (CC BY-SA)","items":[["Camilo Pascual","Twins","1964",213],["Curt Schilling","Phillies","1997",319],["Randy Johnson","Mariners","1994",204],["Yovani Gallardo","Brewers","2009",204],["Tom Seaver","Mets","1971",289],["Nolan Ryan","Angels","1973",383],["Clayton Kershaw","Dodgers","2015",301],["Sam McDowell","Indians","1965",325],["Sandy Koufax","Dodgers","1966",317],["Gerrit Cole","Astros","2019",326],["Chris Sale","Red Sox","2017",308]]},"2026-12-06":{"date":"2026-12-06","sport":"nhl","sport_name":"NHL","cat":"nhl_g","q":"Goles en la temporada","unit":"goles","dec":0,"fuente":"NHL Stats API","items":[["Pierre Turgeon","Islanders","1993-94",38],["Patrik Laine","Jets","2017-18",44],["Nathan MacKinnon","Avalanche","2023-24",51],["Daniel Sedin","Canucks","2006-07",36],["Owen Nolan","Sharks","1999-00",44],["Leon Draisaitl","Oilers","2021-22",55],["Steven Stamkos","Lightning","2009-10",51],["David Pastrnak","Bruins","2022-23",61],["Kevin Stevens","Penguins","1992-93",55],["Sam Reinhart","Panthers","2023-24",57],["Luc Robitaille","Kings","1992-93",63]]},"2026-12-07":{"date":"2026-12-07","sport":"f1","sport_name":"Fórmula 1","cat":"f1_pts","q":"Puntos de piloto en la temporada (desde 2010)","unit":"pts","dec":0,"fuente":"Jolpica (Ergast)","items":[["Max Verstappen","Red Bull","2016",204],["Fernando Alonso","Ferrari","2013",242],["Sergio Pérez","Red Bull","2022",305],["Lando Norris","McLaren","2024",374],["Lewis Hamilton","Mercedes","2020",347],["Oscar Piastri","McLaren","2025",410],["Sebastian Vettel","Ferrari","2018",320],["Nico Rosberg","Mercedes","2016",385],["Charles Leclerc","Ferrari","2024",356],["Valtteri Bottas","Mercedes","2019",326],["George Russell","Mercedes","2025",319]]},"2026-12-08":{"date":"2026-12-08","sport":"nba","sport_name":"NBA","cat":"nba_rpg","q":"Rebotes por partido en la temporada","unit":"RPP","dec":1,"fuente":"ESPN","items":[["Charles Oakley","Knicks","1996-97",9.8],["Domantas Sabonis","Pacers","2020-21",12.0],["Al Horford","Hawks","2008-09",9.3],["Omer Asik","Pelicans","2014-15",9.8],["Andre Drummond","Pistons","2016-17",13.8],["Nikola Vucevic","Magic","2018-19",12.0],["Dwight Howard","Rockets","2013-14",12.2],["Clint Capela","Hawks","2020-21",14.3],["Kevin Garnett","Timberwolves","2002-03",13.4],["Tim Duncan","Spurs","2002-03",12.9],["Rudy Gobert","Jazz","2016-17",12.8]]},"2026-12-09":{"date":"2026-12-09","sport":"fut","sport_name":"Fútbol","cat":"fut_g","q":"Goles de liga en la temporada (5 grandes ligas)","unit":"goles","dec":0,"fuente":"ESPN","items":[["Rubén Castro","Real Betis · LaLiga","2011-12",16],["Jamie Vardy","Leicester City · Premier","2019-20",23],["Joaquín Panichelli","Strasbourg · Ligue 1","2025-26",16],["Grégory Pujol","Valenciennes · Ligue 1","2010-11",17],["Mario Gómez","Bayern Munich · Bundesliga","2010-11",28],["Mauro Icardi","Internazionale · Serie A","2014-15",22],["André-Pierre Gignac","Toulouse · Ligue 1","2008-09",24],["Lionel Messi","Barcelona · LaLiga","2015-16",26],["Thierry Henry","Arsenal · Premier","2005-06",27],["Kylian Mbappé","Paris Saint-Germain · Ligue 1","2023-24",27],["Miroslav Klose","Werder Bremen · Bundesliga","2005-06",25]]},"2026-12-10":{"date":"2026-12-10","sport":"nfl","sport_name":"NFL","cat":"nfl_rec","q":"Recepciones en la temporada","unit":"rec","dec":0,"fuente":"nflverse","items":[["Laveranues Coles","Jets","2006",91],["Reggie Wayne","Colts","2010",111],["Antonio Brown","Steelers","2015",136],["Torry Holt","Rams","2005",102],["Michael Thomas","Saints","2019",149],["Wes Welker","Patriots","2012",118],["Brandon Marshall","Bears","2012",118],["CeeDee Lamb","Cowboys","2023",135],["Cooper Kupp","Rams","2021",145],["Marvin Harrison","Colts","2002",143],["Julio Jones","Falcons","2015",136]]},"2026-12-11":{"date":"2026-12-11","sport":"mlb","sport_name":"MLB","cat":"mlb_rbi","q":"Carreras producidas en la temporada","unit":"CP","dec":0,"fuente":"Lahman (CC BY-SA)","items":[["John Olerud","Mariners","2002",102],["Johnny Bench","Reds","1974",129],["Kendrys Morales","Angels","2009",108],["Andres Galarraga","Rockies","1996",150],["Manny Ramirez","Indians","1999",165],["Edgar Martinez","Mariners","2000",145],["Ryan Howard","Phillies","2008",146],["George Foster","Reds","1977",149],["Albert Belle","White Sox","1998",152],["Alex Rodriguez","Yankees","2007",156],["Sammy Sosa","Cubs","2001",160]]}};
+
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
+    /*isac-lock-future*/
+    (function () {
+      try {
+        const idx = EMBEDDED_INDEX.filter(i => i.date <= todayStr);
+        if (!idx.length) return;
+        EMBEDDED_INDEX.splice(0, EMBEDDED_INDEX.length, ...idx);
+        Object.keys(EMBEDDED_PUZZLES).forEach(k => { if (k > todayStr) delete EMBEDDED_PUZZLES[k]; });
+      } catch (e) { console.warn('lock-future', e); }
+    })();
+
+    /* Recarga automática a las 00:00:02 hora CDMX para estrenar el reto diario */
+    (function scheduleMidnightRefresh() {
+      try {
+        const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+        const p = {};
+        fmt.formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+        const secNow = (parseInt(p.hour, 10) % 24) * 3600 + parseInt(p.minute, 10) * 60 + parseInt(p.second, 10);
+        setTimeout(() => { location.reload(); }, (86400 - secNow + 2) * 1000);
+      } catch (e) {}
+    })();
+
+    function setBotMood(mood) {
+      const img = document.getElementById('isacbot-img');
+      if (!img) return;
+      const candidates = [`../assets/ISACLOGOS/${mood}.webp`, `assets/ISACLOGOS/${mood}.webp`];
+      let idx = 0;
+      img.onload = () => { img.hidden = false; img.classList.remove('bounce'); void img.offsetWidth; img.classList.add('bounce'); };
+      img.onerror = () => { idx++; if (idx < candidates.length) img.src = candidates[idx]; else img.hidden = true; };
+      img.src = candidates[0];
+    }
+
+    let puzzle = null;
+    let answers = [];        // true / false por ronda contestada
+    let elapsed = 0, timer = null, scoreSubmitted = false, leaderboard = [], toastTimer = null;
+    let revealing = false;   // animación de la ronda en curso
+
+    function getDeviceId() {
+      let id = localStorage.getItem('isac_device_id');
+      if (!id) {
+        id = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
+          : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });
+        localStorage.setItem('isac_device_id', id);
+      }
+      return id;
+    }
+    const fmtTime = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    const startTimer = () => { if (!timer) timer = setInterval(() => { elapsed++; document.getElementById('hud-time').textContent = fmtTime(elapsed); }, 1000); };
+    const stopTimer = () => { if (timer) clearInterval(timer); timer = null; };
+    function showToast(msg, type = '') {
+      const bar = document.getElementById('toast-bar');
+      bar.innerHTML = `<div class="toast-msg ${type}">${msg}</div>`;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { bar.innerHTML = ''; }, 2200);
+    }
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function fmtNum(v) {
+      const d = puzzle.dec || 0;
+      return Number(v).toLocaleString('es-MX', { minimumFractionDigits: d, maximumFractionDigits: d });
+    }
+
+    /* ---------- estado derivado (determinista: el que tiene más se queda) ---------- */
+    function cadena() {
+      const it = puzzle.items, pasos = [];
+      let ref = it[0];
+      for (let r = 1; r <= RONDAS; r++) {
+        const ret = it[r];
+        pasos.push({ ref, ret, correcta: ret[3] > ref[3] ? 'mas' : 'menos' });
+        ref = ret[3] > ref[3] ? ret : ref;
+      }
+      return pasos;
+    }
+    const errores = () => answers.filter(a => !a).length;
+    const aciertos = () => answers.filter(a => a).length;
+    const isGameOver = () => errores() >= VIDAS || answers.length >= RONDAS;
+    const calcScore = () => aciertos() * 100;
+    const rondaActual = () => Math.min(answers.length, RONDAS - 1);
+
+    function saveLocal() {
+      localStorage.setItem(`isac_higher_lower_v1_${puzzle.date}`, JSON.stringify({
+        answers, elapsed, scoreSubmitted, done: isGameOver(), score: calcScore()
+      }));
+    }
+
+    async function fetchLeaderboard(dateStr) {
+      leaderboard = [];
+      try {
+        const url = `${SUPABASE_URL}/rest/v1/game_scores?select=nickname,score,attempts,time_seconds,device_id&game_id=eq.${GAME_ID}&puzzle_date=eq.${dateStr}&order=score.desc,time_seconds.asc&limit=10`;
+        const res = await fetch(url, { headers: SB_HEADERS, cache: 'no-store' });
+        if (res.ok) leaderboard = await res.json();
+      } catch (e) { console.warn('No se pudo cargar el ranking remoto:', e); }
+    }
+
+    async function init() {
+      setBotMood('saluda');
+      const sel = document.getElementById('date-select');
+      EMBEDDED_INDEX.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.date;
+        opt.textContent = `${item.date} ${item.date === todayStr ? '(Hoy)' : ''}`;
+        sel.appendChild(opt);
+      });
+      const hasToday = EMBEDDED_INDEX.some(item => item.date === todayStr);
+      const initialDate = hasToday ? todayStr : EMBEDDED_INDEX[0].date;
+      sel.value = initialDate;
+      sel.onchange = () => loadDay(sel.value);
+      await loadDay(initialDate);
+    }
+    window.goToday = async () => {
+      const hasToday = EMBEDDED_INDEX.some(item => item.date === todayStr);
+      const targetDate = hasToday ? todayStr : EMBEDDED_INDEX[0].date;
+      document.getElementById('date-select').value = targetDate;
+      await loadDay(targetDate);
+    };
+    window.refreshBoard = async () => { await fetchLeaderboard(puzzle.date); renderAll(); };
+
+    async function loadDay(dateStr) {
+      stopTimer();
+      revealing = false;
+      document.getElementById('date-select').value = dateStr;
+      puzzle = EMBEDDED_PUZZLES[dateStr];
+      const saved = JSON.parse(localStorage.getItem(`isac_higher_lower_v1_${puzzle.date}`) || 'null');
+      answers = saved && Array.isArray(saved.answers) ? saved.answers.slice(0, RONDAS) : [];
+      elapsed = saved ? (saved.elapsed || 0) : 0;
+      scoreSubmitted = saved ? !!saved.scoreSubmitted : false;
+      document.getElementById('theme-pill').textContent = `${puzzle.sport_name} · ${puzzle.q}`;
+      document.getElementById('hud-time').textContent = fmtTime(elapsed);
+      const banner = document.getElementById('archive-banner'), btnToday = document.getElementById('btn-today');
+      if (puzzle.date !== todayStr) {
+        banner.innerHTML = `<span>Estás jugando en <strong>Modo Archivo (${puzzle.date})</strong>. Esta partida no suma al ranking diario.</span><button class="btn-today" onclick="goToday()">Volver a Hoy</button>`;
+        banner.classList.remove('hidden'); btnToday.classList.remove('hidden');
+      } else { banner.classList.add('hidden'); btnToday.classList.add('hidden'); }
+      await fetchLeaderboard(puzzle.date);
+      if (leaderboard.some(r => r.device_id === getDeviceId())) scoreSubmitted = true;
+      setBotMood(isGameOver() ? (errores() >= VIDAS ? 'facepalm' : 'celebracion') : 'saluda');
+      renderAll();
+      if (!isGameOver() && answers.length > 0) startTimer();
+    }
+
+    function tarjeta(it, tag, mostrar, clase) {
+      return `<span class="hl-tag">${tag}</span>
+        <div class="hl-nombre">${esc(it[0])}</div>
+        <div class="hl-meta">${esc(it[1] ? it[1] + ' · ' : '')}${esc(it[2])}</div>
+        <div class="hl-valor ${mostrar ? clase || '' : 'oculto'}" data-v="${it[3]}">${mostrar ? fmtNum(it[3]) : '?'}<small>${esc(puzzle.unit)}</small></div>`;
+    }
+
+    function renderAll() {
+      const pasos = cadena(), over = isGameOver();
+      document.getElementById('hud-score').textContent = calcScore();
+      document.getElementById('hud-lives').textContent = '❤'.repeat(Math.max(0, VIDAS - errores())) + '♡'.repeat(Math.min(VIDAS, errores()));
+      document.getElementById('hl-q').innerHTML = `¿Más o menos? · ${esc(puzzle.q)}<small>${esc(puzzle.sport_name)} · ronda ${Math.min(answers.length + (over ? 0 : 1), RONDAS)} de ${RONDAS}</small>`;
+      document.getElementById('hl-prog').innerHTML = Array.from({ length: RONDAS }, (_, i) =>
+        `<span class="${i < answers.length ? (answers[i] ? 'ok' : 'bad') : (i === answers.length && !over ? 'now' : '')}"></span>`).join('');
+      const r = over ? Math.max(0, answers.length - 1) : answers.length;
+      const paso = pasos[r];
+      if (!revealing) {
+        document.getElementById('hl-ref').innerHTML = tarjeta(paso.ref, 'REFERENCIA', true);
+        const ret = document.getElementById('hl-ret');
+        ret.className = 'hl-card ret' + (over ? (answers[r] ? ' ok' : ' bad') : '');
+        ret.innerHTML = tarjeta(paso.ret, 'RETADOR', over, over ? (answers[r] ? 'ok' : 'bad') : '');
+      }
+      document.getElementById('hl-fuente').textContent = `Datos: ${puzzle.fuente} · cifras de temporada regular`;
+      document.getElementById('btn-mas').disabled = over || revealing;
+      document.getElementById('btn-menos').disabled = over || revealing;
+      document.getElementById('hl-dock').classList.toggle('hidden', over);
+      renderSummary();
+    }
+
+    function contar(el, hasta, ms, fin) {
+      const t0 = performance.now(), d = puzzle.dec || 0;
+      const paso = now => {
+        const k = Math.min(1, (now - t0) / ms), v = hasta * (1 - Math.pow(1 - k, 3));
+        el.firstChild.nodeValue = Number(k < 1 ? v : hasta).toLocaleString('es-MX', { minimumFractionDigits: d, maximumFractionDigits: d });
+        if (k < 1) requestAnimationFrame(paso); else fin && fin();
+      };
+      requestAnimationFrame(paso);
+    }
+
+    window.answer = (lado) => {
+      if (isGameOver() || revealing) return;
+      startTimer();
+      const paso = cadena()[answers.length];
+      const ok = lado === paso.correcta;
+      answers.push(ok);
+      saveLocal();
+      revealing = true;
+      document.getElementById('btn-mas').disabled = true;
+      document.getElementById('btn-menos').disabled = true;
+      const ret = document.getElementById('hl-ret');
+      const val = ret.querySelector('.hl-valor');
+      val.classList.remove('oculto');
+      val.firstChild.nodeValue = '0';
+      contar(val, paso.ret[3], 650, () => {
+        val.classList.add(ok ? 'ok' : 'bad');
+        ret.classList.add(ok ? 'ok' : 'bad');
+        if (ok) { setBotMood('celebracion'); showToast(paso.correcta === 'mas' ? '¡Bien! Tuvo más ▲' : '¡Bien! Tuvo menos ▼', 'ok'); }
+        else { setBotMood('facepalm'); showToast(errores() >= VIDAS ? 'Sin vidas: fin del reto.' : `No: tuvo ${paso.correcta === 'mas' ? 'más ▲' : 'menos ▼'}. Te ${VIDAS - errores() === 1 ? 'queda 1 vida' : 'quedan ' + (VIDAS - errores()) + ' vidas'}.`, 'warn'); }
+        setTimeout(() => {
+          revealing = false;
+          if (isGameOver()) stopTimer(); else setBotMood('pensativo');
+          saveLocal();
+          renderAll();
+        }, 1100);
+      });
+      renderAll();
+    };
+
+    /*isac-share*/
+    function _isacShareCopy(text) {
+      const ok = () => showToast('¡Resultado copiado al portapapeles!', 'ok');
+      const fallback = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok();
+        } catch (e) { console.warn('share', e); }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
+      else fallback();
+    }
+    const emojis = () => answers.map(a => a ? '🟩' : '🟥').join('');
+    window.shareResult = () => {
+      const text = `🏟️ ISAC Higher or Lower — ${puzzle.sport_name}: ${puzzle.q}\n${emojis()}\n✅ ${aciertos()}/${RONDAS} · ⭐ ${calcScore()} pts · ⏱ ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}\n\nhttps://militomtzc-lang.github.io/simuladores-web/higher-lower/`;
+      _isacShareCopy(text);
+      return text;
+    };
+
+    function recapHTML() {
+      const pasos = cadena();
+      return `<ul class="recap-list">${answers.map((a, i) => {
+        const p = pasos[i];
+        return `<li>${a ? '🟩' : '🟥'} <span><b>${esc(p.ret[0])}</b> (${esc(p.ret[2])}) vs ${esc(p.ref[0])} (${esc(p.ref[2])})</span><span class="v">${fmtNum(p.ret[3])} vs ${fmtNum(p.ref[3])}</span></li>`;
+      }).join('')}</ul>`;
+    }
+
+    function renderSummary() {
+      const sumCard = document.getElementById('summary-card');
+      if (!isGameOver() || revealing) { sumCard.classList.add('hidden'); return; }
+      stopTimer();
+      const isArchive = puzzle.date !== todayStr, myId = getDeviceId();
+      const savedNick = localStorage.getItem('isac_player_nickname') || '';
+      const pts = calcScore(), perdio = errores() >= VIDAS;
+      sumCard.classList.remove('hidden');
+      sumCard.innerHTML = `
+        <h2>${perdio ? '¡Sin vidas!' : '¡Reto completado!'}</h2>
+        <p>${aciertos()} de ${answers.length} aciertos en <strong>${fmtTime(elapsed)}</strong>: <strong>${pts} pts</strong>.</p>
+        <div class="emoji-recap">${emojis()}</div>
+        <div><button class="btn-share" onclick="shareResult()">Compartir resultado 📋</button></div>
+        ${!isArchive && !scoreSubmitted && pts > 0 ? `
+          <div style="margin:1rem 0;">
+            <input id="nick-input" class="nick-input" value="${esc(savedNick)}" placeholder="Tu nickname..." maxlength="18" />
+            <button id="submit-btn" class="btn-primary" onclick="saveScore()">Guardar en Scoreboard</button>
+            <div id="submit-err" class="err-msg"></div>
+          </div>` : ''}
+        <div class="hl-recap">${recapHTML()}</div>
+        <div class="board-header">
+          <h3 style="margin:0;">Ranking Global (${puzzle.date}) — Higher or Lower</h3>
+          <button class="btn-sec" onclick="refreshBoard()">Actualizar ranking</button>
+        </div>
+        ${leaderboard.length ? `
+          <table>
+            <thead><tr><th>#</th><th>Jugador</th><th>Errores</th><th>Tiempo</th><th>Puntos</th></tr></thead>
+            <tbody>
+              ${leaderboard.map((r, i) => `
+                <tr class="${r.device_id === myId ? 'me' : ''}">
+                  <td>${i + 1}</td><td>${esc(r.nickname)} ${r.device_id === myId ? '(Tú)' : ''}</td>
+                  <td>${r.attempts} / ${VIDAS}</td><td>${fmtTime(r.time_seconds)}</td><td><strong>${r.score}</strong></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>` : '<p style="color:#475569;font-size:0.9rem;">Aún no hay scores registrados hoy. ¡Sé el primero!</p>'}
+      `;
+    }
+
+    window.saveScore = async () => {
+      /*isac-score-guard*/ const _hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }); if (puzzle.date !== _hoy) { console.warn('[guard] score no registrado: dia no vigente'); const _ge = document.getElementById('submit-err'); if (_ge) _ge.textContent = 'Este dia ya no esta vigente: tu puntaje no se registro.'; return; }
+      const nickInput = document.getElementById('nick-input'), errEl = document.getElementById('submit-err'), btn = document.getElementById('submit-btn');
+      const nick = nickInput.value.trim();
+      if (nick.length < 2) { errEl.textContent = 'Escribe un nickname de al menos 2 caracteres.'; return; }
+      btn.disabled = true; btn.textContent = 'Guardando...'; errEl.textContent = '';
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/game_scores`, {
+          method: 'POST',
+          headers: { ...SB_HEADERS, Prefer: 'return=minimal' },
+          body: JSON.stringify({ game_id: GAME_ID, puzzle_date: puzzle.date, nickname: nick, device_id: getDeviceId(),
+            score: calcScore(), attempts: errores(), time_seconds: Math.max(1, elapsed) })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          if (errData.code === '23505') throw new Error('Ya registraste tu resultado hoy desde este dispositivo.');
+          throw new Error(errData.message || 'Error al guardar puntaje.');
+        }
+        localStorage.setItem('isac_player_nickname', nick);
+        scoreSubmitted = true;
+        saveLocal();
+        await fetchLeaderboard(puzzle.date);
+        renderAll();
+      } catch (e) {
+        errEl.textContent = e.message;
+        btn.disabled = false; btn.textContent = 'Guardar en Scoreboard';
+      }
+    };
+
+    init();
+  </script>
+</body>
+</html>
