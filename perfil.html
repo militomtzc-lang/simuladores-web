@@ -440,6 +440,8 @@
       return;
     }
     if (C.leerSesion()) return C.sesion().then(function (s) { return s ? despuesDeEntrar() : inicio(); });
+    /* viene de la pantalla de entrada del hub (isac-entrada.js): correo ya escrito; nunca viaja en la URL */
+    try { var pre = sessionStorage.getItem('isac_entrada_correo'); if (pre) { sessionStorage.removeItem('isac_entrada_correo'); setPend(null); $('email').value = pre; vista('vCorreo'); setTimeout(function () { try { $('nick1').focus(); } catch (e) {} }, 50); return; } } catch (e) {}
     if (p && Date.now() - p.t < 3600e3) { $('email').value = p.email; $('nick1').value = p.nick || $('nick1').value; $('acepto').checked = true; return mostrarCodigo(p.email); }
     vista('vCorreo');
   }
