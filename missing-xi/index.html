@@ -573,24 +573,60 @@ function loadPuzzle(dateStr) {
   botMood('saluda');
 }
 
+/* ---- cancha de basquet (NBA) ---- */
+function canchaNBA(svg) {   /*isac-nba-court*/
+  const r = svg.getBoundingClientRect();
+  let W = Math.round(r.width), H = Math.round(r.height);
+  if (W < 60 || H < 60) { W = 960; H = 500; }
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const vert = H >= W * 0.95;                  /* los aros van en el lado largo */
+  const CW = vert ? H : W, CH = vert ? W : H;  /* se dibuja horizontal y, si hace falta, se gira 90 grados */
+  const m = Math.max(8, Math.min(W, H) * 0.035);
+  const x0 = m, y0 = m, cw = CW - 2 * m, ch = CH - 2 * m, cy = y0 + ch / 2, cx = x0 + cw / 2;
+  const s = Math.min(ch / 50, (cw / 2) / 30);  /* pies -> unidades (cancha de 50 pies de ancho) */
+  const lw = Math.max(1.6, s * 0.22), L = 'rgba(255,255,255,0.92)';
+  const tablas = [];
+  const paso = Math.max(9, s * 2.2);
+  for (let y = 0; y < CH; y += paso) tablas.push(`<line x1="0" y1="${y.toFixed(1)}" x2="${CW}" y2="${y.toFixed(1)}" stroke="rgba(110,62,20,0.16)" stroke-width="1"/>`);
+  for (let k = 0, y = 0; y < CH; y += paso, k++) {
+    for (let x = (k % 3) * paso * 4; x < CW; x += paso * 12) tablas.push(`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y + paso).toFixed(1)}" stroke="rgba(110,62,20,0.13)" stroke-width="1"/>`);
+  }
+  const rimX = x0 + 5.25 * s, a3 = Math.sqrt(23.75 * 23.75 - 22 * 22) * s;
+  const extremo = `
+    <rect x="${x0}" y="${cy - 8 * s}" width="${19 * s}" height="${16 * s}" fill="#0b6b4f" fill-opacity="0.82" stroke="${L}" stroke-width="${lw}"/>
+    <path d="M${x0 + 19 * s} ${cy - 6 * s} A${6 * s} ${6 * s} 0 0 1 ${x0 + 19 * s} ${cy + 6 * s}" fill="none" stroke="${L}" stroke-width="${lw}"/>
+    <path d="M${x0 + 19 * s} ${cy - 6 * s} A${6 * s} ${6 * s} 0 0 0 ${x0 + 19 * s} ${cy + 6 * s}" fill="none" stroke="${L}" stroke-width="${lw}" stroke-dasharray="${s * 1.2} ${s * 1.2}"/>
+    <path d="M${x0} ${cy - 22 * s} L${rimX + a3} ${cy - 22 * s} A${23.75 * s} ${23.75 * s} 0 0 1 ${rimX + a3} ${cy + 22 * s} L${x0} ${cy + 22 * s}" fill="none" stroke="${L}" stroke-width="${lw}"/>
+    <path d="M${rimX} ${cy - 4 * s} A${4 * s} ${4 * s} 0 0 1 ${rimX} ${cy + 4 * s}" fill="none" stroke="${L}" stroke-width="${lw}"/>
+    <line x1="${x0 + 4 * s}" y1="${cy - 3 * s}" x2="${x0 + 4 * s}" y2="${cy + 3 * s}" stroke="#ffffff" stroke-width="${Math.max(2.5, s * 0.45)}" stroke-linecap="round"/>
+    <line x1="${x0 + 4 * s}" y1="${cy}" x2="${rimX - 0.75 * s}" y2="${cy}" stroke="#ffffff" stroke-width="${Math.max(1.5, s * 0.2)}"/>
+    <circle cx="${rimX}" cy="${cy}" r="${0.75 * s + 1}" fill="none" stroke="#f26b1d" stroke-width="${Math.max(2, s * 0.3)}"/>`;
+  const cancha = `
+    <rect width="${CW}" height="${CH}" fill="#c98b4b"/>
+    ${tablas.join('')}
+    <rect x="${x0}" y="${y0}" width="${cw}" height="${ch}" fill="none" stroke="${L}" stroke-width="${lw * 1.4}"/>
+    <line x1="${cx}" y1="${y0}" x2="${cx}" y2="${y0 + ch}" stroke="${L}" stroke-width="${lw}"/>
+    <circle cx="${cx}" cy="${cy}" r="${6 * s}" fill="#0b6b4f" fill-opacity="0.82" stroke="${L}" stroke-width="${lw}"/>
+    <circle cx="${cx}" cy="${cy}" r="${2 * s}" fill="none" stroke="${L}" stroke-width="${lw}"/>
+    <g>${extremo}</g>
+    <g transform="matrix(-1 0 0 1 ${2 * x0 + cw} 0)">${extremo}</g>`;
+  svg.innerHTML = vert ? `<g transform="translate(${W} 0) rotate(90)">${cancha}</g>` : cancha;
+  if (!svg._isacRO && window.ResizeObserver) {   /* si cambia el tamaño (girar el celular, ventana) se vuelve a dibujar */
+    let t = 0;
+    svg._isacRO = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => {
+      if (typeof puzzle !== 'undefined' && puzzle && (puzzle.sport === 'NBA' || puzzle.sport === 'Basketball')) canchaNBA(svg);
+    }, 80); });
+    svg._isacRO.observe(svg);
+  }
+}
+
 /* ---- FIELD SVG (sport-based) ---- */
 function renderSvgField() {
   const svg = document.getElementById('fieldSvg');
   const sport = puzzle.sport;
+  svg.setAttribute('viewBox', '0 0 960 500');   /*isac-nba-court*/
   if (sport === 'NBA' || sport === 'Basketball') {
-    svg.innerHTML = `
-      <rect width="960" height="500" fill="#c8832a"/>
-      <rect x="30" y="20" width="900" height="460" rx="4" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2.5"/>
-      <line x1="480" y1="20" x2="480" y2="480" stroke="rgba(255,255,255,0.8)" stroke-width="2"/>
-      <circle cx="480" cy="250" r="55" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"/>
-      <circle cx="480" cy="250" r="4" fill="rgba(255,255,255,0.8)"/>
-      <rect x="30" y="155" width="150" height="190" rx="2" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"/>
-      <rect x="780" y="155" width="150" height="190" rx="2" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"/>
-      <rect x="30" y="195" width="60" height="110" rx="2" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"/>
-      <rect x="870" y="195" width="60" height="110" rx="2" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"/>
-      <circle cx="30" cy="250" r="50" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2" clip-path="inset(0 0 0 50%)"/>
-      <circle cx="930" cy="250" r="50" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2" clip-path="inset(0 50% 0 0)"/>
-    `;
+    canchaNBA(svg);
   } else if (sport === 'MLB') { /*isac-mlb-field*/
     svg.innerHTML = `
       <rect width="960" height="500" fill="#2f7d3a"/>
