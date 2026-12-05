@@ -170,6 +170,7 @@
 </style>
 <script src="isac-progreso.js"></script>
 <script src="isac-juegos.js"></script>
+<script src="isac-entrada.js" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -369,9 +370,10 @@ function pintarRacha() {
 pintarRacha();
 
 /* Cuenta: botón de la barra (👤 apodo si hay sesión) e invitación a registrarse junto a la racha.
-   CUENTAS_ACTIVAS = false oculta ambos (perfil.html sigue funcionando directo): se pone en true cuando el
-   correo de Supabase (SMTP propio) ya esté configurado. Con sesión abierta el botón siempre se ve. */
-const CUENTAS_ACTIVAS = false;
+   CUENTAS_ACTIVAS = false oculta ambos (perfil.html sigue funcionando directo). Prendido el 2026-12-05 (correo
+   verificado de punta a punta); la pantalla de entrada (isac-entrada.js, cargado en el <head>) va de la mano:
+   para apagar todo, pon false y quita esa línea <script>. Con sesión abierta el botón siempre se ve. */
+const CUENTAS_ACTIVAS = true;
 (function cuentaUI() {
   const s = P && P.cuenta && P.cuenta.leerSesion();
   const btn = document.getElementById('cuentaBtn');
