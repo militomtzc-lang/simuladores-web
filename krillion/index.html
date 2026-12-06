@@ -434,26 +434,48 @@
   }
 
   let cam = null, camRaf = 0;
-  function setView(svg, c) { svg.setAttribute('viewBox', `0 ${c.y.toFixed(1)} ${FW} ${c.h.toFixed(1)}`); }
-  // alto visible de la cámara: en la pantalla inmersiva se ajusta a la proporción real de la cancha en pantalla
-  // (con el teclado abierto la escena es más ancha que alta y se ven menos yardas, sin bandas vacías a los lados)
-  let VHd = VH;
+  // CÁMARA (v2026-12-05): zoom cerrado (~25 yardas a lo alto) que sigue al balón también de lado a lado, para que cada
+  // jugada mueva mucho la pantalla. La vista {x, y, w, h} siempre tiene la proporción real del dibujo en pantalla (ASP),
+  // así no quedan bandas vacías. El balón va al 30 % de arriba: abajo queda el campo hacia donde avanza el drive.
+  const ZOOM_H = 300, MIN_W = 300;
+  let ASP = FW / VH;
   function fitView(svg) {
     const r = svg.getBoundingClientRect();
-    if (r.width > 40 && r.height > 40) VHd = Math.round(Math.max(360, Math.min(1100, FW * r.height / r.width)));
+    if (r.width > 40 && r.height > 40) ASP = r.width / r.height;
   }
-  function camFor(yPix) { return { y: Math.max(0, Math.min(FH - VHd, yPix - VHd * 0.3)), h: VHd }; }
-  function camTo(svg, to, dur = 900) {
+  function setView(svg, c) { svg.setAttribute('viewBox', `${c.x.toFixed(1)} ${c.y.toFixed(1)} ${c.w.toFixed(1)} ${c.h.toFixed(1)}`); }
+  // encuadre con el punto (cx, cy) a la altura `at` de la vista (0 = arriba) y `h` unidades visibles a lo alto
+  function frame(cx, cy, h, at) {
+    let w = h * ASP;
+    if (w > FW) { w = FW; h = FW / ASP; }                    // pantalla muy ancha: todo el ancho y menos yardas
+    if (w < MIN_W) { w = Math.min(FW, MIN_W); h = w / ASP; }  // pantalla muy angosta: al menos media cancha de ancho
+    const x = w >= FW ? 0 : Math.max(0, Math.min(FW - w, cx - w / 2));
+    const y = Math.max(0, Math.min(FH - h, cy - h * at));
+    return { x, y, w, h };
+  }
+  function camFor(yPix, xPix = 300) { return frame(xPix, yPix, ZOOM_H, 0.3); }
+  // viaje de la cámara: más largo entre más lejos va (una bomba se siente; un ajuste chico es rápido)
+  function camTo(svg, to, dur) {
     if (camRaf) cancelAnimationFrame(camRaf);
+    camRaf = 0;
     if (!cam || reduceMotion()) { cam = to; setView(svg, cam); return; }
     const from = { ...cam }, t0 = performance.now();
+    if (dur == null) dur = Math.max(450, Math.min(1600, 420 + Math.hypot(to.x - from.x, to.y - from.y, to.h - from.h) * 0.9));
     const step = now => {
       const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      cam = { y: from.y + (to.y - from.y) * e, h: from.h + (to.h - from.h) * e };
+      cam = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e };
       setView(svg, cam);
       camRaf = k < 1 ? requestAnimationFrame(step) : 0;
     };
     camRaf = requestAnimationFrame(step);
+  }
+  // golpe de cámara (sack): acercamiento brusco y regreso
+  function camPunch(svg, k = 0.8) {
+    if (!cam || reduceMotion()) return;
+    const c0 = { ...cam }, z = frame(c0.x + c0.w / 2, c0.y + c0.h * 0.3, c0.h * k, 0.3);
+    hold(650);
+    camTo(svg, z, 140);
+    setTimeout(() => camTo(svg, c0, 420), 160);
   }
 
   function fieldPath(p) {
@@ -503,7 +525,7 @@
     });
     if (isNew) fieldPlayFx(sk, svg, last, done, plays);
     else if (done && plays.length) camTo(svg, overview(sk, plays));
-    else camTo(svg, camFor(Y(st.yard)));
+    else camTo(svg, camFor(Y(st.yard), st.bx ?? 300));
   }
 
   // animación de una jugada nueva en las canchas largas: compañero que corre la ruta, defensa que llega tarde,
@@ -513,7 +535,7 @@
     const x2 = last.result === 'sack' ? x1 : (last.x2 ?? x1);
     const y2 = last.result === 'inc' ? Math.min(Y(100) - 10, y1 + 150) : last.td ? GOAL_Y : Y(last.to);
     const tier = gain ? last.tier : 0, col = gain ? sk.types[tier].color : '#fecaca';
-    const dur = 700 + Math.min(1300, Math.abs(y2 - y1) * 2.2);
+    const dur = last.result === 'sack' ? 420 : 650 + Math.min(1550, Math.abs(y2 - y1) * 2.4);   // el sack es un golpe seco
     const pass = gain ? tier > 1 : last.result === 'inc';
     // compañero (y en jugadas grandes un defensa que no alcanza): solo decoran
     if (pass && !reduceMotion() && sk.mate) {
@@ -528,14 +550,14 @@
         FX.play(def, [{ transform: 'translate(0px,0px)' }, { transform: `translate(${(x2 - dx0 + (x2 >= 300 ? -miss : miss)).toFixed(0)}px, ${(y2 - dy0 + 8).toFixed(0)}px)` }], { duration: dur, easing: 'ease-in' });
       }
     }
-    if (last.result === 'sack') { FX.ring(svg, x1, y1, '#ef4444', 70); FX.shake(svg, 7); }
+    if (last.result === 'sack') { FX.ring(svg, x1, y1, '#ef4444', 70); FX.shake(svg, 16); FX.flash(svg, '#ef4444', 0.3); }
     animateBall(svg, `kp${plays.length - 1}`, 'kball', {
       dur,
       arc: pass ? Math.min(150, 20 + Math.abs(y2 - y1) * 0.22) : 0,
       lift: pass ? 0.35 : 0,
       aim: sk.id === 'nfl' || sk.id === 'legacy', spin: sk.id === 'nfl' || sk.id === 'legacy' ? 0 : 900,
       trail: gain, streak: gain && tier >= 4 ? col : null,
-      follow: p => { if (camRaf) cancelAnimationFrame(camRaf); fitView(svg); cam = camFor(p.y); setView(svg, cam); },
+      follow: p => { if (camRaf) cancelAnimationFrame(camRaf); camRaf = 0; fitView(svg); cam = camFor(p.y, p.x); setView(svg, cam); },
       done: () => {
         if (gain) {
           FX.ring(svg, x2, y2, col, 40 + tier * 14);
@@ -548,6 +570,7 @@
           FX.float(svg, x2, y2 - 20, '✕ ' + sk.fail.inc.name, '#fecaca', 26);
         } else {
           FX.float(svg, x1, y1 - 20, `${last.yards} ${sk.unit}`, '#fca5a5', 30);
+          if (last.result === 'sack') { camPunch(svg); FX.shake(svg, 9); }
         }
         if (last.td) {
           const ez = svg.querySelector('#endzone'); if (ez) ez.classList.add('td-flash');
@@ -555,18 +578,23 @@
           FX.burst(svg, x2, y2, ['#fde047', '#ffffff', col], 26, 130, { big: true, shape: 'mix' });
           FX.float(svg, 300, Y(100) + 70, sk.goalName, '#fde047', 64, { dur: 2000, rise: 40 });
           FX.shake(svg, 9);
+          // acercamiento a la zona de anotación (se queda ahí mientras sale la celebración)
+          if (!reduceMotion()) { hold(1700); camTo(svg, frame(300, GOAL_Y - 40, ZOOM_H * 0.72, 0.5), 700); }
         }
-        if (done) setTimeout(() => camTo(svg, overview(sk, plays), 1200), last.td ? 900 : 350);
+        if (done) setTimeout(() => camTo(svg, overview(sk, plays), 1300), last.td ? 1700 : 350);
       }
     });
   }
 
+  // al terminar: vista alejada con todo el recorrido del drive (a todo el ancho de la cancha)
   function overview(sk, plays) {
     const yds = plays.flatMap(p => [p.from, p.to]);
     const top = Math.max(0, Y(Math.min(sk.start, ...yds)) - 90);
     const bot = Math.min(FH, plays.some(p => p.td) ? FH : Y(Math.max(...yds)) + 160);
-    const h = Math.max(VHd, bot - top);
-    return { y: Math.max(0, Math.min(top, FH - h)), h };
+    const need = bot - top;
+    let h = need, w = need * ASP;
+    if (w < FW) { w = FW; h = FW / ASP; }
+    return { x: (FW - w) / 2, y: Math.max(0, Math.min(top - (h - need) / 2, FH - h)), w, h };
   }
 
   // --- fondos ---
@@ -1618,13 +1646,14 @@
     .k-dock .wrong-list { overflow: hidden; text-overflow: ellipsis; }
     .k-niche { display: block; margin-top: 0.25rem; font-size: 0.76rem; color: var(--text-muted); }
     @media (min-width: 780px) {
-      body.kr-imm .wrapper { max-width: 1160px; padding: 14px 20px; column-gap: 20px; row-gap: 10px;
-        grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); grid-template-rows: auto 1fr auto auto 1fr;
-        grid-template-areas: "bar bar" "scene ." "scene prompt" "scene dock" "scene ."; }
-      body.kr-imm .k-prompt { padding: 14px 16px; }
-      body.kr-imm .k-q { font-size: 1.3rem; -webkit-line-clamp: 6; }
-      body.kr-imm .k-bar { max-width: 760px; }
-      .k-dock { padding: 12px; }
+      /* compu (v2026-12-05): la cancha casi a pantalla completa; arriba, compactas, la barra, la pregunta y la respuesta */
+      body.kr-imm .wrapper { max-width: 1600px; padding: 10px 16px; column-gap: 12px; row-gap: 8px;
+        grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-areas: "bar bar" "prompt dock" "scene scene"; }
+      body.kr-imm .k-prompt { padding: 8px 14px; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+      body.kr-imm .k-q { font-size: 1.2rem; -webkit-line-clamp: 2; }
+      body.kr-imm .k-bar { max-width: none; }
+      .k-dock { padding: 8px 10px; }
     }
     @media (prefers-reduced-motion: reduce) { .k-prompt.new, body.kr-imm .toast-msg, .k-stat.pop b, .k-dock.low .k-ring span { animation: none; } }
   `;
