@@ -483,6 +483,81 @@
     secreto: secretoDispositivo, fetch: function (u, o) { return fetchOriginal.call(window, u, o); }, SB_URL: SB_URL, SB_KEY: SB_KEY, ROOT: ROOT };
   /*isac-cuenta:fin*/
 
+  /*isac-practica:inicio*/
+  /* PRÁCTICA EN EL ARCHIVO (v2026-12-05b). Un día pasado que ya jugaste muestra su resultado guardado; con
+     «Jugar de nuevo (práctica)» se juega otra vez desde cero, en cualquier juego, en web y en el celular:
+     - La partida guardada original NO se toca: mientras dura la práctica, las claves del juego de ESE día
+       (isac_<juego>_..._AAAA-MM-DD) se leen y escriben como «practica|<clave>» (otra clave del mismo navegador).
+     - Nunca suma: los POST a game_scores se contestan aquí sin enviarse, y el progreso/racha solo cuenta HOY.
+     - Solo días pasados (nunca hoy). La marca vive en sessionStorage por página y fecha; al cambiar de día se apaga. */
+  var PR_KEY = 'isac_practica_sesion', PR_PRE = 'practica|';
+  function prLeer() { try { return JSON.parse(sessionStorage.getItem(PR_KEY) || 'null'); } catch (e) { return null; } }
+  function prActiva(d) { var p = prLeer(); return p && p.path === location.pathname && (!d || p.date === d) && p.date !== hoy() ? p : null; }
+  function prRedir(st, k) {
+    if (st !== store || typeof k !== 'string' || k.indexOf('isac_') !== 0) return k;
+    var m = k.match(/_(\d{4}-\d{2}-\d{2})$/);
+    return m && prActiva(m[1]) ? PR_PRE + k : k;
+  }
+  (function () {
+    var g = Storage.prototype.getItem, w = Storage.prototype.setItem, r = Storage.prototype.removeItem;
+    Storage.prototype.getItem = function (k) { return g.call(this, prRedir(this, k)); };
+    Storage.prototype.setItem = function (k, v) { return w.call(this, prRedir(this, k), v); };
+    Storage.prototype.removeItem = function (k) { return r.call(this, prRedir(this, k)); };
+    var f = window.fetch;
+    if (f) window.fetch = function (input, init) {
+      try {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        var metodo = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        if (prActiva() && metodo === 'POST' && /\/rest\/v1\/game_scores/.test(url)) return Promise.resolve(new Response('[]', { status: 201, headers: { 'Content-Type': 'application/json' } }));
+      } catch (e) {}
+      return f.apply(window, arguments);
+    };
+  })();
+  function prSelect() { return document.getElementById('date-select') || document.getElementById('dateSel'); }
+  /* ¿se puede practicar? día pasado con partida guardada (o ya en práctica, para reiniciarla) */
+  function prPuede() {
+    var s = prSelect(), d = s && s.value;
+    if (!d || d >= hoy()) return false;
+    if (prActiva(d)) return true;
+    for (var i = 0; i < store.length; i++) { var k = store.key(i); if (k && k.indexOf('isac_') === 0 && /_\d{4}-\d{2}-\d{2}$/.test(k) && k.slice(-10) === d && k.indexOf('isac_progreso') !== 0) return true; }
+    return false;
+  }
+  function prEmpezar() {
+    var s = prSelect(), d = s && s.value;
+    if (!d || d >= hoy()) return;
+    var borrar = [];
+    for (var i = 0; i < store.length; i++) { var k = store.key(i); if (k && k.indexOf(PR_PRE) === 0 && k.slice(-10) === d) borrar.push(k); }
+    borrar.forEach(function (k) { try { store.removeItem(k); } catch (e) {} });
+    try { sessionStorage.setItem(PR_KEY, JSON.stringify({ path: location.pathname, date: d })); } catch (e) {}
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  /* al cambiar a otro día se apaga la práctica (antes de que el juego cargue ese día) */
+  document.addEventListener('change', function (e) {
+    var s = prSelect(), p = prLeer();
+    if (p && e.target === s && s.value !== p.date) try { sessionStorage.removeItem(PR_KEY); } catch (x) {}
+  }, true);
+  /* web (sin la capa del celular): botón junto al selector de fecha */
+  function prBoton() {
+    try {
+      var s = prSelect(); if (!s || !document.body) return;
+      var b = document.getElementById('isac-practica');
+      var ver = prPuede() && !document.body.classList.contains('ia-on');
+      if (!b) {
+        if (!ver) return;
+        b = document.createElement('button'); b.type = 'button'; b.id = 'isac-practica';
+        b.style.cssText = 'margin:6px 0 0 8px;padding:7px 12px;border-radius:999px;border:1px solid #a7f3d0;background:#ecfdf5;color:#00593f;font:700 13px Sora,system-ui,sans-serif;cursor:pointer;min-height:36px;';
+        b.onclick = prEmpezar;
+        s.insertAdjacentElement('afterend', b);
+      }
+      var txt = prActiva(s.value) ? '↻ Reiniciar práctica (no suma)' : '↻ Jugar de nuevo (práctica, no suma)';
+      if (b.textContent !== txt) b.textContent = txt;
+      b.style.display = ver ? '' : 'none';
+    } catch (e) {}
+  }
+  setInterval(prBoton, 1000);
+  var practica = { puede: prPuede, empezar: prEmpezar, activa: function () { var s = prSelect(); return !!(s && prActiva(s.value)); } };
+  /*isac-practica:fin*/
+
   /*isac-app:inicio*/
   /* App en el celular (plan aprobado 2026-12-02, etapas 0 y 1; detalle en JuegosISAC/HANDOFF_hub.md).
      - SELLO: VERSION se ve en el pie del hub y en el menú ⋯ de los juegos. Cada cambio de la capa la sube
@@ -495,7 +570,7 @@
        adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
      - En el hub (≤ 600 px) carga isac-app-hub.js: la app con pestañas Hoy · Semana · Ranking · Perfil (etapa 2).
      Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
-  var VERSION = 'v2026-12-05a';
+  var VERSION = 'v2026-12-05b';
   var APP_JUEGOS = ['krillion', 'connections', 'grid', 'missing-xi', 'franchise-guesser', 'strands', 'isactrivia', 'adivina', 'higher-lower', 'score-guesser'];   // juegos con adaptador (etapa 1; grid desde v2026-12-02e; missing-xi y franchise-guesser desde v2026-12-02f; strands desde v2026-12-03a; isactrivia desde v2026-12-03b; adivina desde v2026-12-03d; higher-lower y score-guesser desde v2026-12-03e)
   function tactil() {
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
@@ -597,5 +672,5 @@
   /*isac-app:fin*/
 
   window.ISAC_PROGRESO = { hoy: hoy, jugadoHoy: jugadoHoy, rachaLocal: rachaLocal, ranking: ranking, revisar: revisar, cuenta: cuenta,
-    version: VERSION, deporteDelReto: deporteDelReto, deporteDe: deporteDe, paginaActual: paginaActual };
+    version: VERSION, practica: practica, deporteDelReto: deporteDelReto, deporteDe: deporteDe, paginaActual: paginaActual };
 })();

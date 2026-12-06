@@ -61,6 +61,7 @@
   .ia-info.arch { color: #9a3412; flex-wrap: nowrap; font-size: 11.5px; line-height: 1.25; padding: 3px 10px 5px; text-align: left; }
   .ia-info.arch button { flex: none; min-height: 30px; padding: 0 10px; font-size: 12px; }   /* v2026-12-02f: un renglón (más alto para el tablero) */
   .ia-info button { font: 700 12.5px 'Sora', system-ui, sans-serif; color: #fff; background: #00593f; border: 0; border-radius: 999px; min-height: 32px; padding: 0 12px; }
+  .ia-info .ia-pr { background: #fff; color: #00593f; border: 1px solid #a7f3d0; }   /* v2026-12-05b: práctica en el archivo */
   /* menú ⋯ */
   .ia-velo { position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 42, .42); opacity: 0; pointer-events: none; transition: opacity .2s; }
   .ia-velo.on { opacity: 1; pointer-events: auto; }
@@ -368,14 +369,18 @@
       var img = document.getElementById(idDe('bot', 'isacbot-img'));
       if (img && !img.hidden && img.getAttribute('src')) { if (bot.getAttribute('src') !== img.src) bot.src = img.src; bot.hidden = false; }
       var arch = cfg.esArchivo && cfg.esArchivo(), txt = '', key;
-      if (arch) { txt = 'Archivo · ' + fechaCorta(cfg.fecha()) + ' · no suma al ranking'; key = 'a|' + txt; }
+      var pr = arch && P.practica, prA = pr && P.practica.activa(), prP = pr && P.practica.puede();
+      if (arch) { txt = (prA ? 'Práctica · ' : 'Archivo · ') + fechaCorta(cfg.fecha()) + ' · no suma al ranking'; key = 'a|' + txt + (prP ? '|p' : ''); }
       else { txt = (cfg.info && cfg.info()) || ''; key = 'i|' + txt; }
       if (info.dataset.k !== key) {
         info.dataset.k = key;
         info.className = 'ia-info' + (txt ? ' on' : '') + (arch ? ' arch' : '');
-        info.innerHTML = arch ? '<span>' + esc(txt) + '</span><button type="button">Ir a hoy</button>' : esc(txt);
-        var b = info.querySelector('button');
+        /* v2026-12-05b: en un día pasado ya jugado, «Jugar de nuevo» abre una práctica (no suma, la partida guardada no cambia) */
+        info.innerHTML = arch ? '<span>' + esc(txt) + '</span>' + (prP ? '<button type="button" class="ia-pr">' + (prA ? '↻ Reiniciar' : '↻ Jugar de nuevo') + '</button>' : '') + '<button type="button" class="ia-hoy">Ir a hoy</button>' : esc(txt);
+        var b = info.querySelector('.ia-hoy');
         if (b) b.onclick = function () { try { if (cfg.irHoy) cfg.irHoy(); else window.goToday(); } catch (e) {} };
+        var bp = info.querySelector('.ia-pr');
+        if (bp) bp.onclick = function () { try { P.practica.empezar(); } catch (e) {} };
       }
     } catch (e) {}
     medir();
