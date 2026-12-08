@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- ISAC Dev (app de developers, 2026-12-08): mismo ISAC del ícono de jugadores, fondo oscuro y sello DEV naranja -->
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#00593f" stroke-width="10" opacity=".9"/>
+  <text x="256" y="262" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="150" fill="#ffffff" letter-spacing="4">ISAC</text>
+  <rect x="146" y="298" width="220" height="86" rx="43" fill="#f97316"/>
+  <text x="256" y="361" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="64" fill="#0f172a" letter-spacing="10">DEV</text>
+  <text x="256" y="118" text-anchor="middle" font-family="Menlo, Courier New, monospace" font-weight="700" font-size="40" fill="#86c5ae">&lt;/&gt;</text>
+</svg>

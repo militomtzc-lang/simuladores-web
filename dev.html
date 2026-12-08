@@ -2,7 +2,17 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!--isac-devapp:inicio--><link rel="manifest" href="dev-manifest.json">
+<link rel="apple-touch-icon" href="assets/dev/icon-dev-180.png">
+<link rel="icon" href="icon-dev.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ISAC Dev">
+<meta name="theme-color" content="#0f172a">
+<style>html { touch-action: manipulation; }</style>
+<script>/* app ISAC Dev (2026-12-08): sin zoom, para que se sienta app y no web. iPhone ignora user-scalable=no, así que también se frena el pellizco */
+document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });</script><!--isac-devapp:fin-->
 <title>ISAC GAMES · Developers</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
