@@ -227,21 +227,34 @@
   // MODO DEVELOPERS (2026-12-07): krillion/?dev=1 deja jugar los días por venir (los que ya están en el HTML) y
   // ?cancha=<nfl|fut|nba|mlb|f1|multi> fuerza la cancha con las preguntas del día elegido. Lo que se juega aquí no se
   // guarda sobre las partidas reales (otra clave: dev|...) y nunca manda puntaje. Lo enlaza hub/dev-juegos.html.
+  // VERSIONES CONGELADAS (2026-12-08): krillion/dev/<cancha>/ (las arma krillion_dev.py en cada juegos-weekly) traen
+  // window.KRILLION_DEV_FIJO = { cancha, puzzle, volver }: un solo día fijo de ese deporte que se juega como «hoy»,
+  // con sus propias claves (dev|<cancha>|...), así cada deporte se juega y se reinicia sin tocar a los otros.
   const DEV = (() => {
     try {
-      const q = new URLSearchParams(location.search);
-      if (q.get('dev') !== '1') return null;
-      const d = { cancha: (q.get('cancha') || '').toLowerCase(), dia: q.get('dia') || '' };
+      const q = new URLSearchParams(location.search), FIJO = window.KRILLION_DEV_FIJO || null;
+      if (q.get('dev') !== '1' && !(FIJO && FIJO.puzzle)) return null;
+      const d = { cancha: ((FIJO ? FIJO.cancha : q.get('cancha')) || '').toLowerCase(), dia: FIJO ? '' : q.get('dia') || '', fijo: !!FIJO, volver: (FIJO && FIJO.volver) || '' };
+      if (FIJO) {
+        // el día congelado se juega con la fecha de hoy (CDMX): sin aviso de «modo archivo» ni días bloqueados
+        const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
+        const pz = Object.assign({}, FIJO.puzzle, { date: hoy });
+        EMBEDDED_INDEX.splice(0, EMBEDDED_INDEX.length, { date: hoy, theme: pz.theme, sport: pz.sport });
+        Object.keys(EMBEDDED_PUZZLES).forEach(x => { delete EMBEDDED_PUZZLES[x]; });
+        EMBEDDED_PUZZLES[hoy] = pz;
+      }
       d.idx = EMBEDDED_INDEX.slice(); d.puz = Object.assign({}, EMBEDDED_PUZZLES);   // antes de que se oculten
+      d.pre = FIJO ? 'dev|' + d.cancha + '|' : 'dev|';
       const g = Storage.prototype.getItem, w = Storage.prototype.setItem, r = Storage.prototype.removeItem;
-      const k = (st, key) => (st === window.localStorage && typeof key === 'string' && key.indexOf('isac_krillion_') === 0 ? 'dev|' + key : key);
+      const k = (st, key) => (st === window.localStorage && typeof key === 'string' && key.indexOf('isac_krillion_') === 0 ? d.pre + key : key);
       Storage.prototype.getItem = function (key) { return g.call(this, k(this, key)); };
       Storage.prototype.setItem = function (key, v) { return w.call(this, k(this, key), v); };
       Storage.prototype.removeItem = function (key) { return r.call(this, k(this, key)); };
       const f = window.fetch;
       if (f) window.fetch = function (input, init) {
         const url = typeof input === 'string' ? input : (input && input.url) || '';
-        if (/\/rest\/v1\/game_scores/.test(url) && String((init && init.method) || 'GET').toUpperCase() === 'POST') return Promise.resolve(new Response('[]', { status: 201 }));
+        // ni puntajes, ni racha, ni analítica: en modo developers nada se manda a Supabase
+        if (/\/rest\/v1\/(game_scores|isac_racha|site_events)/.test(url) && String((init && init.method) || (input && input.method) || 'GET').toUpperCase() === 'POST') return Promise.resolve(new Response('[]', { status: 201 }));
         return f.apply(window, arguments);
       };
       return d;
@@ -353,7 +366,8 @@
   // ---------- animación: balón a lo largo de un path (y cámara que lo sigue en las canchas largas) ----------
   // opts: dur, lift (escala en el punto alto), arc (altura del vuelo en unidades: el balón sube y su sombra se queda en
   // el piso), spin (grados por vuelo), aim (gira el balón hacia donde va), trail (dibuja el path mientras avanza),
-  // streak (color de la estela), follow (cámara), done.
+  // streak (color de la estela), follow (cámara), done. arcWin [k0, k1]: el balón solo vuela en ese tramo del recorrido
+  // (p. ej. el centro después de la conducción por la banda); marks [{k, fn}]: avisos al pasar por un punto (remate, cabezazo).
   let anim = 0;
   function animateBall(svg, pathId, ballId, opts = {}) {
     const path = svg.querySelector('#' + pathId), ball = svg.querySelector('#' + ballId);
@@ -370,16 +384,20 @@
     const trail = opts.trail && !path.getAttribute('stroke-dasharray');
     if (trail) { path.setAttribute('stroke-dasharray', `${len.toFixed(1)} ${len.toFixed(1)}`); path.setAttribute('stroke-dashoffset', len.toFixed(1)); }
     let lastStreak = 0;
+    const marks = opts.marks ? opts.marks.slice().sort((a, b) => a.k - b.k) : null;
     const place = (k, now) => {
       const p = path.getPointAtLength(len * k), q = path.getPointAtLength(Math.min(len, len * k + 2));
-      const ang = Math.atan2(q.y - p.y, q.x - p.x), h = opts.arc ? opts.arc * Math.sin(Math.PI * k) : 0;
-      const sc = 1 + (opts.lift || 0) * Math.sin(Math.PI * k);
+      const ang = Math.atan2(q.y - p.y, q.x - p.x), w = opts.arcWin;
+      const kw = w ? (k <= w[0] || k >= w[1] ? 0 : (k - w[0]) / (w[1] - w[0])) : k;
+      const h = opts.arc ? opts.arc * Math.sin(Math.PI * kw) : 0;
+      const sc = 1 + (opts.lift || 0) * Math.sin(Math.PI * kw);
+      if (marks) while (marks.length && k >= marks[0].k) { const m = marks.shift(); try { m.fn(p); } catch (e) {} }
       const rot = (opts.aim ? ang * 180 / Math.PI + 90 : 0) + (opts.spin || 0) * k;
       ball.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - h).toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(3)})`);
       if (shadow) {
         shadow.setAttribute('cx', p.x.toFixed(1)); shadow.setAttribute('cy', (p.y + 6).toFixed(1));
-        shadow.setAttribute('opacity', (0.38 - 0.22 * Math.sin(Math.PI * k)).toFixed(2));
-        shadow.setAttribute('rx', (11 - 4 * Math.sin(Math.PI * k)).toFixed(1));
+        shadow.setAttribute('opacity', (0.38 - 0.22 * Math.sin(Math.PI * kw)).toFixed(2));
+        shadow.setAttribute('rx', (11 - 4 * Math.sin(Math.PI * kw)).toFixed(1));
       }
       if (trail) path.setAttribute('stroke-dashoffset', (len * (1 - k)).toFixed(1));
       if (opts.streak && now - lastStreak > 45 && k > 0.02 && k < 0.98) { lastStreak = now; FX.streak(svg, p.x, p.y - h, ang, opts.streak); }
@@ -470,7 +488,12 @@
     const r = svg.getBoundingClientRect();
     if (r.width > 40 && r.height > 40) ASP = r.width / r.height;
   }
-  function setView(svg, c) { svg.setAttribute('viewBox', `${c.x.toFixed(1)} ${c.y.toFixed(1)} ${c.w.toFixed(1)} ${c.h.toFixed(1)}`); }
+  function setView(svg, c) {
+    svg.setAttribute('viewBox', `${c.x.toFixed(1)} ${c.y.toFixed(1)} ${c.w.toFixed(1)} ${c.h.toFixed(1)}`);
+    // HUD en píxeles de pantalla (1 unidad = 1 px): la torre de posiciones de F1 se queda fija y legible aunque la cámara se mueva
+    const hud = svg.querySelector('#khud');
+    if (hud) { const w = svg.getBoundingClientRect().width || 600; hud.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) scale(${(c.w / w).toFixed(4)})`); }
+  }
   // encuadre con el punto (cx, cy) a la altura `at` de la vista (0 = arriba) y `h` unidades visibles a lo alto
   function frame(cx, cy, h, at) {
     let w = h * ASP;
@@ -528,14 +551,15 @@
     fitView(svg);
     let s = sk.background();
     plays.forEach((p, i) => {
-      const d = fieldPath(p), col = p.result === 'gain' ? sk.types[p.tier].color : p.result === 'inc' ? '#fecaca' : '#ef4444';
+      const d = (sk.path && sk.path(p)) || fieldPath(p), col = p.result === 'gain' ? sk.types[p.tier].color : p.result === 'inc' ? '#fecaca' : '#ef4444';
       const y2 = p.result === 'inc' ? Math.min(Y(100) - 10, Y(p.from) + 150) : p.td ? (p.gy ?? GOAL_Y) : Y(p.to);
       s += `<g data-play="${i}" style="cursor:pointer">`;
       s += `<path id="kp${i}" d="${d}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round"${p.result === 'inc' ? ' stroke-dasharray="10 10"' : ''} opacity="${i === plays.length - 1 && !done ? 1 : 0.85}"><title>${ctx.esc(sk.tip(p))}<\/title><\/path>`;
       s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="26"/>`;
       s += `<circle cx="${p.x1 ?? 300}" cy="${Y(p.from)}" r="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
       if (p.result === 'inc') s += TXT(p.x2, y2 + 10, '✕', { fill: '#fecaca', size: 30, stroke: '#0f172a' });
-      if (p.td) s += TXT(sk.net ? 300 : p.x2, sk.net ? Y(100) - 24 : Y(100) + 46, sk.goalShortUpper, { fill: '#fde047', size: 40, font: 'Darker Grotesque, sans-serif', stroke: '#0f172a', sw: 6 });
+      // el letrero del gol de la jugada nueva sale hasta que el balón entra (antes se veía desde el saque)
+      if (p.td && !(sk.coreo && i === plays.length - 1 && i > lastDrawn)) s += TXT(sk.net ? 300 : p.x2, sk.net ? Y(100) - 24 : Y(100) + 46, sk.goalShortUpper, { fill: '#fde047', size: 40, font: 'Darker Grotesque, sans-serif', stroke: '#0f172a', sw: 6 });
       s += TXT(p.x1 ?? 300, Y(p.from) - 14, i + 1, { size: 16, stroke: '#0f172a', sw: 3 });
       s += `<\/g>`;
     });
@@ -571,18 +595,22 @@
     const y2 = last.result === 'inc' ? Math.min(Y(100) - 10, y1 + 150) : last.td ? (last.gy ?? GOAL_Y) : Y(last.to);
     const tier = gain ? last.tier : 0, col = gain ? sk.types[tier].color : '#fecaca';
     // vuelo más lento (v2026-12-05b) para que se vea la jugada entera; entre más yardas, más largo. El sack sigue siendo un golpe seco
-    const dur = last.result === 'sack' ? 520 : 1000 + Math.min(2200, Math.abs(y2 - y1) * 3);
+    const dur0 = last.result === 'sack' ? 520 : 1000 + Math.min(2200, Math.abs(y2 - y1) * 3);
+    const dur = sk.durFor ? sk.durFor(last, dur0) : dur0;
     const pass = gain ? tier > 1 : last.result === 'inc';
     // ENCUADRE (v2026-12-05b): antes de que salga el balón la cámara se abre hasta que cabe la jugada completa (salida y
     // llegada); el balón vuela con la cámara quieta, así se ve todo el dibujo del pase. Al caer, la cámara vuelve a acercarse.
-    const fr = playFrame(x1, y1, x2, y2), c0 = cam || fr;
+    // el encuadre abarca todo el dibujo de la jugada (en fútbol el centro pasa por la banda aunque salga y llegue al centro)
+    const kp = sk.path && svg.querySelector(`#kp${plays.length - 1}`), bb = kp && kp.getBBox ? kp.getBBox() : null;
+    const fr = bb && bb.width + bb.height > 0 ? playFrame(bb.x, bb.y, bb.x + bb.width, bb.y + bb.height) : playFrame(x1, y1, x2, y2), c0 = cam || fr;
     const tFr = reduceMotion() ? 0 : Math.round(Math.max(350, Math.min(1000, 320 + Math.hypot(fr.y - c0.y, fr.h - c0.h) * 0.9)));
     camTo(svg, fr, tFr || undefined);
     hold(tFr + dur + 200);
     const yN = last.result === 'inc' ? y1 : Y(last.to), xN = last.result === 'gain' ? snapX(x2) : x1;
     const go = () => {
-    // compañero (y en jugadas grandes un defensa que no alcanza): solo decoran
-    if (pass && !reduceMotion() && sk.mate) {
+    // compañero (y en jugadas grandes un defensa que no alcanza): solo decoran. Fútbol trae su propia coreografía (sk.coreo)
+    if (sk.coreo) sk.coreo(svg, last, { x1, y1, x2, y2, dur });
+    else if (pass && !reduceMotion() && sk.mate) {
       const L = FX.layer(svg);
       // el <g> de afuera fija la posición (atributo) y el de adentro se anima con CSS (si no, el CSS pisa al atributo)
       const mate = FX.node(FX.node(L, 'g', { transform: `translate(${x1 + (x2 >= x1 ? 30 : -30)} ${y1 + 16})` }), 'g', {}, sk.mate());
@@ -601,6 +629,7 @@
       lift: pass ? 0.35 : 0,
       aim: sk.id === 'nfl' || sk.id === 'legacy', spin: sk.id === 'nfl' || sk.id === 'legacy' ? 0 : 900,
       trail: gain, streak: gain && tier >= 4 ? col : null,
+      ...(sk.ballOpts ? sk.ballOpts(svg, last) : {}),
       done: () => {
         if (gain) {
           FX.ring(svg, x2, y2, col, 40 + tier * 14);
@@ -699,6 +728,8 @@
     s += `<path d="M 240 ${Y(100)} L 240 ${Y(100) + 44} L 360 ${Y(100) + 44} L 360 ${Y(100)}" fill="none" stroke="#ffffff" stroke-width="3" stroke-opacity="0.8"/>`;
     s += `<line x1="236" y1="${Y(100)}" x2="364" y2="${Y(100)}" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>`;
     s += TXT(300, Y(100) + 90, 'PORTERÍA RIVAL', { size: 26, op: 0.75 });
+    // portero rival sobre la línea de gol: el <g> de afuera fija la posición y el de adentro se anima (se lanza en los goles)
+    s += `<g id="kkeeper" transform="translate(300 ${Y(100) - 16})"><g class="kk">${player('#f59e0b', '#0f172a', 1)}<\/g><\/g>`;
     for (let m = 10; m < 100; m += 10) s += TXT(50, Y(m) + 6, m + ' m', { size: 15, op: 0.55 });
     return s;
   }
@@ -721,6 +752,153 @@
   const COLORS = { 1: '#fde047', 2: '#86efac', 3: '#7dd3fc', 4: '#fb923c', 5: '#e879f9' };
   const T = (names, emojis) => Object.fromEntries([1, 2, 3, 4, 5].map(t => [t, { name: names[t - 1], short: names[t - 1], emoji: emojis[t - 1], color: COLORS[t] }]));
 
+  // =====================================================================================================
+  // FÚTBOL (2026-12-08): cada nivel es una jugada real con su propio dibujo y su coreografía. Los metros por nivel, el gol
+  // (+70) y el puntaje NO cambian; solo cambia cómo se ve. T1 toque corto · T2 pared · T3 pase filtrado · T4 centro por la
+  // banda · T5 contragolpe con pelotazo. El gol depende de la jugada que lo mete: definición cruzada (T1/T2), remate raso
+  // (T3), cabezazo tras el centro (T4), volea al final del contragolpe (T5) y, si un toque, pared, filtrado o centro llega
+  // a gol desde FUERA del área, tiro libre por encima de la barrera. Fallas: pase interceptado y fuera de lugar (bandera).
+  // =====================================================================================================
+  const AREA_M = 100 - 200 / YU;                  // borde del área grande (≈ 83 m): el área mide 200 unidades
+  function futGeom(p) {
+    if (!p || p.result !== 'gain') return null;
+    const x1 = p.x1 ?? 300, y1 = Y(p.from), x2 = p.x2 ?? x1, y2 = p.td ? (p.gy ?? GOAL_Y) : Y(p.to), sd = x2 >= x1 ? 1 : -1;
+    const g = { x1, y1, x2, y2, segs: [], kind: '' };
+    const seg = (d, t) => g.segs.push({ d, t });
+    if (p.td && p.tier <= 4 && p.from < AREA_M) {
+      // tiro libre: el balón se curva por encima de la barrera y entra al ángulo
+      g.kind = 'libre';
+      const b = (x2 >= 300 ? -1 : 1) * 95;
+      seg(`C ${x1 + b} ${(y1 + (y2 - y1) * 0.45).toFixed(0)} ${x2 + b * 0.7} ${(y2 - (y2 - y1) * 0.25).toFixed(0)} ${x2} ${y2}`, 'tiro');
+    } else if (p.tier === 1) {
+      g.kind = 'toque'; seg(`L ${x2} ${y2}`, p.td ? 'tiro' : 'pase');
+    } else if (p.tier === 2) {
+      g.kind = 'pared';
+      g.wall = [clampX(x1 + (x2 >= 300 ? -1 : 1) * 120), Math.round(y1 + (y2 - y1) * 0.45)];
+      seg(`L ${g.wall[0]} ${g.wall[1]}`, 'pase'); seg(`L ${x2} ${y2}`, p.td ? 'tiro' : 'pase');
+    } else if (p.tier === 3) {
+      g.kind = 'filtrado';
+      if (p.td) { g.shot = [Math.round((x1 + x2) / 2 + sd * 30), Y(100) - 70]; seg(`L ${g.shot[0]} ${g.shot[1]}`, 'pase'); seg(`L ${x2} ${y2}`, 'tiro'); }
+      else seg(`L ${x2} ${y2}`, 'pase');
+    } else if (p.tier === 4) {
+      // conducción por la banda contraria a donde cae el centro y centro bombeado hacia el área
+      g.kind = 'centro';
+      const xw = x2 >= 300 ? 52 : 548, yw = Math.round(p.td ? Math.max(y1 + 60, Y(100) - 150) : y1 + (y2 - y1) * 0.62);
+      g.wing = [xw, yw];
+      seg(`Q ${((x1 + xw) / 2).toFixed(0)} ${(y1 + (yw - y1) * 0.25).toFixed(0)} ${xw} ${yw}`, 'conduccion');
+      if (p.td) {
+        g.head = [300 + (x2 >= 300 ? 1 : -1) * 30, Y(100) - 62];
+        seg(`Q ${((xw + g.head[0]) / 2).toFixed(0)} ${Math.min(yw, g.head[1]) - 30} ${g.head[0]} ${g.head[1]}`, 'centro');
+        seg(`L ${x2} ${y2}`, 'tiro');
+      } else seg(`Q ${((xw + x2) / 2).toFixed(0)} ${(Math.min(yw, y2) - 30).toFixed(0)} ${x2} ${y2}`, 'centro');
+    } else {
+      // contragolpe: pelotazo largo por encima de la defensa; con gol, volea al final
+      g.kind = 'contra';
+      const xe = p.td ? Math.round(x2 + (x2 >= 300 ? -1 : 1) * 70) : x2, ye = p.td ? Y(100) - 95 : y2;
+      g.volley = p.td ? [xe, ye] : null;
+      seg(`Q ${((x1 + xe) / 2 - sd * 60).toFixed(0)} ${((y1 + ye) / 2).toFixed(0)} ${xe} ${ye}`, 'pelotazo');
+      if (p.td) seg(`L ${x2} ${y2}`, 'tiro');
+    }
+    g.d = `M ${x1} ${y1} ` + g.segs.map(q => q.d).join(' ');
+    return g;
+  }
+  // fracción del recorrido (0-1) donde termina cada tramo: así el vuelo, el cabezazo o la volea caen en su lugar
+  function futKs(svg, g) {
+    const tmp = FX.node(svg, 'path', { d: g.d, fill: 'none', stroke: 'none' });
+    const L = tmp.getTotalLength ? tmp.getTotalLength() : 0, ks = [];
+    let acc = `M ${g.x1} ${g.y1}`;
+    g.segs.forEach(q => { acc += ' ' + q.d; tmp.setAttribute('d', acc); ks.push(L ? tmp.getTotalLength() / L : 1); });
+    tmp.remove();
+    return ks;
+  }
+  const FUT_NOMBRE = { libre: '¡TIRO LIBRE!', toque: '¡DEFINICIÓN!', pared: '¡DEFINICIÓN!', filtrado: '¡REMATE!', centro: '¡CABEZAZO!', contra: '¡VOLEA!' };
+  function futBallOpts(svg, last) {
+    const g = futGeom(last);
+    if (!g) return {};
+    const ks = futKs(svg, g), o = { aim: false, arc: 0, lift: 0, marks: [] };
+    const anillo = (c, r) => pt => FX.ring(svg, pt.x, pt.y, c, r, { w: 4, dur: 500 });
+    const grito = t => pt => FX.float(svg, Math.max(90, Math.min(FW - 90, pt.x)), pt.y - 30, t, '#ffffff', 30, { dur: 1100, rise: 30 });
+    if (g.kind === 'libre') Object.assign(o, { arc: 80, lift: 0.3, spin: 1500, arcWin: [0, 1] });
+    else if (g.kind === 'toque') Object.assign(o, { spin: 720 });
+    else if (g.kind === 'pared') { Object.assign(o, { spin: 900 }); o.marks.push({ k: ks[0], fn: anillo('#86efac', 34) }, { k: ks[0], fn: grito('pared') }); }
+    else if (g.kind === 'filtrado') { Object.assign(o, { spin: 1100 }); if (last.td) o.marks.push({ k: ks[0], fn: anillo('#ffffff', 40) }); }
+    else if (g.kind === 'centro') {
+      Object.assign(o, { arc: 120, lift: 0.35, spin: 800, arcWin: [ks[0], last.td ? ks[1] : 1] });
+      o.marks.push({ k: ks[0], fn: grito('centro') });
+      if (last.td) o.marks.push({ k: ks[1], fn: anillo('#ffffff', 46) });
+    } else {
+      Object.assign(o, { arc: 170, lift: 0.45, spin: 1000, arcWin: [0, last.td ? ks[0] : 1] });
+      if (last.td) o.marks.push({ k: ks[0], fn: anillo('#ffffff', 46) });
+    }
+    if (last.td) o.marks.push({ k: last.td && g.segs.length > 1 ? ks[g.segs.length - 2] : 0.55, fn: grito(FUT_NOMBRE[g.kind].replace(/¡|!/g, '').toLowerCase()) });
+    return o;
+  }
+  // coreografía: compañeros, rivales, barrera, bandera del juez de línea y el portero que se lanza
+  function futCoreo(svg, last, a) {
+    if (reduceMotion()) return;
+    const L = FX.layer(svg), { x1, y1, x2, y2, dur } = a;
+    const fig = (x, y, html) => FX.node(FX.node(L, 'g', { transform: `translate(${x.toFixed(0)} ${y.toFixed(0)})` }), 'g', {}, html);
+    const mover = (n, dx, dy, d, o = {}) => FX.play(n, [{ transform: 'translate(0px,0px) scale(1)' }, ...(o.mid || []), { transform: `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) scale(${o.sc || 1})` }], { duration: d, delay: o.delay || 0, easing: o.e || 'ease-in-out' });
+    const yo = () => player('#00593f', '#fde047', 10), otro = n => player('#00593f', '#fde047', n), rival = n => player('#1e3a8a', '#ffffff', n);
+    if (last.result === 'sack') {
+      // fuera de lugar: el juez de línea levanta la bandera en la banda
+      const xs = x1 >= 300 ? FW - 14 : 14, j = fig(xs, y1, `<circle r="7" fill="#111827" stroke="#fde047" stroke-width="2"/><g class="kflag"><line x1="0" y1="0" x2="0" y2="-30" stroke="#e5e7eb" stroke-width="3"/><rect x="0" y="-30" width="16" height="11" fill="#fde047" stroke="#b91c1c" stroke-width="2"/><\/g>`);
+      const fl = j.querySelector('.kflag');
+      if (fl && fl.animate) { fl.style.transformBox = 'fill-box'; fl.style.transformOrigin = '50% 100%'; fl.animate([{ transform: 'rotate(-80deg)' }, { transform: 'rotate(8deg)', offset: 0.35 }, { transform: 'rotate(-10deg)', offset: 0.6 }, { transform: 'rotate(8deg)' }], { duration: 900, fill: 'forwards' }); }
+      mover(j, 0, 0, 1700);
+      FX.float(svg, cam ? cam.x + cam.w / 2 : 300, y1 - 40, '🚩 FUERA DE LUGAR', '#fde047', 24, { delay: 250, dur: 1500 });
+      return;
+    }
+    if (last.result === 'inc') {
+      const r = fig(x2 + (x2 >= 300 ? -100 : 100), y2 - 30, rival(4));
+      mover(r, x2 >= 300 ? 100 : -100, 30, dur * 0.95, { e: 'ease-in' });
+      return;
+    }
+    if (last.result !== 'gain') return;
+    const g = futGeom(last); if (!g) return;
+    const sd = x2 >= x1 ? 1 : -1;
+    if (g.kind === 'libre') {
+      // barrera de 4 a 9 m del balón, en la línea hacia la portería; salta cuando pasa el balón
+      FX.float(svg, x1, y1 - 34, '¡FALTA!', '#fde047', 26, { dur: 900, rise: 20 });
+      const dx = x2 - x1, dy = y2 - y1, n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n, cx = x1 + ux * 110, cy = y1 + uy * 110;
+      [-1.5, -0.5, 0.5, 1.5].forEach((k, i) => {
+        const b = fig(cx - uy * k * 26, cy + ux * k * 26, rival(i + 2));
+        mover(b, 0, 0, dur * 0.5, { mid: [{ transform: 'translate(0px,0px) scale(1)', offset: 0.45 }, { transform: 'translate(0px,-10px) scale(1.25)', offset: 0.6 }] });
+      });
+    } else if (g.kind === 'toque') {
+      const m = fig(x2 + sd * 26, y2 + 24, otro(8)); mover(m, -sd * 22, -20, dur * 0.85);
+    } else if (g.kind === 'pared') {
+      const w = fig(g.wall[0], g.wall[1], otro(9)); mover(w, 0, 0, dur);
+      const r = fig(x1 + sd * 18, y1 + 10, yo()); mover(r, x2 - x1 - sd * 18, y2 - y1 - 10, dur * 0.95);
+    } else if (g.kind === 'filtrado') {
+      const mx = (x1 + (g.shot ? g.shot[0] : x2)) / 2, my = (y1 + (g.shot ? g.shot[1] : y2)) / 2;
+      [-1, 1].forEach((k, i) => { const d = fig(mx + k * 42, my, rival(i + 3)); mover(d, -k * 18, 14, dur * 0.6, { delay: dur * 0.15, e: 'ease-in' }); });
+      const tx = g.shot ? g.shot[0] : x2, ty = g.shot ? g.shot[1] : y2;
+      const m = fig(tx - sd * 70, ty - 120, otro(7)); mover(m, sd * 70, 120, dur * (g.shot ? 0.62 : 0.95));
+    } else if (g.kind === 'centro') {
+      const w = fig(x1, y1, otro(11)); mover(w, g.wing[0] - x1, g.wing[1] - y1, dur * 0.48);
+      const hx = g.head ? g.head[0] : x2, hy = g.head ? g.head[1] : y2;
+      const h = fig(hx - (g.wing[0] < 300 ? -1 : 1) * 80, hy - 110, otro(9));
+      mover(h, (g.wing[0] < 300 ? -1 : 1) * 80, 110, dur * (g.head ? 0.8 : 0.95), g.head ? { sc: 1.3 } : {});
+      const d = fig(hx + (g.wing[0] < 300 ? 1 : -1) * 50, hy - 40, rival(5)); mover(d, (g.wing[0] < 300 ? -1 : 1) * 30, 25, dur * 0.85, { e: 'ease-in' });
+    } else {
+      // contragolpe: la defensa rival está adelantada y se da la vuelta tarde; tu delantero corre al espacio
+      const ty = g.volley ? g.volley[1] : y2, tx = g.volley ? g.volley[0] : x2, ly = y1 + (ty - y1) * 0.45;
+      [180, 300, 420].forEach((x, i) => { const d = fig(x, ly, rival(i + 2)); mover(d, (tx - x) * 0.35, (ty - ly) * 0.55, dur * 0.9, { delay: dur * 0.12, e: 'ease-in' }); });
+      const m = fig(clampX(x1 + sd * 120), y1 + (ly - y1) * 0.5, otro(9)); mover(m, tx - clampX(x1 + sd * 120), ty - (y1 + (ly - y1) * 0.5), dur * (g.volley ? 0.7 : 0.95));
+    }
+    if (last.td) {
+      // el portero se lanza hacia el balón y no llega
+      const kk = svg.querySelector('#kkeeper .kk');
+      if (kk && kk.animate) {
+        const dir = x2 >= 300 ? 1 : -1, t = dur * 0.8;
+        kk.style.transformBox = 'fill-box'; kk.style.transformOrigin = 'center';
+        kk.animate([{ transform: 'translate(0px,0px) rotate(0deg)' }, { transform: 'translate(0px,0px) rotate(0deg)', offset: 0.55 }, { transform: `translate(${dir * 44}px, 6px) rotate(${dir * 75}deg)` }], { duration: t + 260, easing: 'ease-in', fill: 'forwards' });
+        hold(t + 300);
+      }
+    }
+  }
+
   const yardaNFL = y => (y < 50 ? `P${y}` : y === 50 ? '50' : `R${100 - y}`);   // yarda propia 1-49 = P, rival = R
   const SKINS = {};
   SKINS.nfl = fieldSkin({
@@ -740,9 +918,11 @@
     hudLabel: 'BALÓN EN', ballLabel: y => `${y} m`,
     winTitle: '¡Jugada completada', lossTitle: 'Perdiste la posesión',
     subtitle: 'Responde lo más nicho posible: entre más rara tu respuesta, más cerca de la portería llegas.',
-    types: T(['Toque corto', 'Pase filtrado', 'Conducción', 'Contragolpe', 'Pase largo de 50 m'], ['👟', '🎯', '⚽', '💨', '🚀']),
+    types: T(['Toque corto', 'Pared', 'Pase filtrado', 'Centro', 'Contragolpe'], ['👟', '🔁', '🎯', '🎪', '💨']),
     fail: { inc: { name: 'Pase interceptado', emoji: '✕', text: 'Se acabaron los intentos: no avanzas.' }, sack: { name: 'Fuera de lugar', emoji: '🚩', text: 'Se acabó el reloj: retrocedes 5 metros.' } },
-    intro: s => `Sales desde tu área (metro ${s.start}) y la portería rival está a 100 m. Cada respuesta es un pase o conducción hacia otra zona de la cancha; entre más nicho, más profundo. Gol = <strong>+${s.bonus}<\/strong> y vuelves a salir desde tu área.`,
+    intro: s => `Sales desde tu área (metro ${s.start}) y la portería rival está a 100 m. Cada respuesta es una jugada: toque corto, pared, pase filtrado, centro o contragolpe; entre más nicho, más profundo. Gol = <strong>+${s.bonus}<\/strong> (definición, remate, cabezazo, volea o tiro libre) y vuelves a salir desde tu área.`,
+    path: p => { const g = futGeom(p); return g && g.d; }, durFor: (p, d) => (p.result !== 'gain' ? d : p.tier === 4 ? d * 1.4 : p.td ? d * 1.2 : d),
+    coreo: futCoreo, ballOpts: futBallOpts,
     net: { w: 120, d: 44 }, background: bgFut, ball: ballFut, mate: () => player('#00593f', '#fde047', 10), rival: () => player('#1e3a8a', '#ffffff', 4)
   });
   SKINS.multi = fieldSkin({
@@ -995,18 +1175,102 @@
   };
 
   // =====================================================================================================
-  // F1: parrilla de 20; cada respuesta es una remontada. Podio +30, victoria +40.
+  // F1: CARRERA EN VIVO (2026-12-08). Eres el monoplaza ISAC verde y vas en fila con otros 19 monoplazas ISAC por una
+  // pista con curvas; la cámara te sigue y cada respuesta es una vuelta en la que rebasas (las reglas no cambian:
+  // T1-T5 = 1, 2, 4, 6 o 9 lugares; podio +30, victoria +40; trompo = pierdes 2). Cada nivel rebasa a su manera:
+  // T1 rebufo en la recta · T2 doble rebase con DRS · T3 undercut por los pits · T4 frenada tardía por dentro ·
+  // T5 ráfaga de rebases. A la izquierda, la torre de posiciones como en la tele (P1-P3 y tus vecinos).
   // =====================================================================================================
   const F1_GAIN = { 1: 1, 2: 2, 3: 4, 4: 6, 5: 9 };
-  const slot = pos => ({ x: pos % 2 ? 235 : 365, y: 70 + (pos - 1) * 34 });
+  const F1_TOP = 200, F1_GAP = 62, F1_VIEW = 430;              // P1 arriba; 62 unidades entre autos; ~7 autos a la vista
+  const f1cx = y => 300 + 58 * Math.sin(y / 210);               // centro de la pista (curvas suaves)
+  const slot = pos => { const y = F1_TOP + (pos - 1) * F1_GAP; return { x: f1cx(y) + (pos % 2 ? -44 : 44), y }; };
+  const F1_COL = ['#ef4444', '#3b82f6', '#f97316', '#a855f7', '#14b8a6', '#eab308', '#ec4899', '#94a3b8', '#0ea5e9', '#f43f5e'];
+  // monoplaza visto desde arriba, con la nariz hacia arriba (-y)
+  const f1Car = (body, accent, label) =>
+    `<rect x="-17" y="17" width="34" height="7" rx="2" fill="${accent}"/>` +
+    [[-15, -15], [15, -15], [-16, 12], [16, 12]].map(([x, y]) => `<rect x="${x - 4}" y="${y - 6}" width="8" height="13" rx="2" fill="#111827"/>`).join('') +
+    `<path d="M -9 21 L -11 -2 L -5 -24 L 5 -24 L 11 -2 L 9 21 Z" fill="${body}" stroke="#0f172a" stroke-width="1.5"/>` +
+    `<rect x="-16" y="-30" width="32" height="6" rx="2" fill="${accent}"/><circle cy="3" r="4.5" fill="#111827" stroke="${accent}" stroke-width="1.5"/>` +
+    (label ? TXT(0, 16, label, { size: 7, fill: '#ffffff' }) : '');
+  function bgF1() {
+    const pts = [];
+    for (let y = -40; y <= FH + 40; y += 24) pts.push([f1cx(y), y]);
+    const edge = dx => pts.map(([x, y], i) => `${i ? 'L' : 'M'} ${(x + dx).toFixed(1)} ${y}`).join(' ');
+    let s = `<rect x="-200" y="-200" width="${FW + 400}" height="${FH + 400}" fill="#166534"/>`;
+    for (let i = 0; i < 30; i++) s += `<rect x="-200" y="${i * 60}" width="${FW + 400}" height="30" fill="#15803d" opacity="0.35"/>`;
+    // carril de pits a la derecha (el undercut pasa por aquí)
+    s += `<path d="${edge(178)}" fill="none" stroke="#475569" stroke-width="40"/><path d="${edge(155)}" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-dasharray="18 10"/>`;
+    s += TXT(f1cx(F1_TOP + 9 * F1_GAP) + 178, F1_TOP + 9 * F1_GAP, 'PITS', { size: 14, op: 0.8, extra: ` transform="rotate(-90 ${(f1cx(F1_TOP + 9 * F1_GAP) + 178).toFixed(0)} ${F1_TOP + 9 * F1_GAP})"` });
+    // asfalto con pianos rojo y blanco en las orillas
+    s += `<path d="${edge(-135)} ${pts.slice().reverse().map(([x, y]) => `L ${(x + 135).toFixed(1)} ${y}`).join(' ')} Z" fill="#374151"/>`;
+    [-135, 135].forEach(dx => { s += `<path d="${edge(dx)}" fill="none" stroke="#ffffff" stroke-width="10"/><path d="${edge(dx)}" fill="none" stroke="#dc2626" stroke-width="10" stroke-dasharray="16 16"/>`; });
+    s += `<path d="${edge(0)}" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="40"/>`;   // la línea de carrera
+    [F1_TOP + 4.5 * F1_GAP, F1_TOP + 11.5 * F1_GAP, F1_TOP + 17 * F1_GAP].forEach(y => { s += TXT(f1cx(y), y + 8, 'DRS', { size: 26, op: 0.18, font: 'Darker Grotesque, sans-serif' }); });
+    // meta a cuadros arriba (P1 la cruza)
+    const ym = F1_TOP - 70;
+    for (let i = 0; i < 18; i++) for (let j = 0; j < 2; j++) s += `<rect x="${(f1cx(ym) - 135 + i * 15).toFixed(1)}" y="${ym + j * 15}" width="15" height="15" fill="${(i + j) % 2 ? '#0f172a' : '#ffffff'}"/>`;
+    s += TXT(f1cx(ym), ym - 24, 'META', { size: 30, font: 'Darker Grotesque, sans-serif' });
+    return s;
+  }
+  // torre de posiciones (en coordenadas de pantalla: el <g id="khud"> sigue a la cámara en setView)
+  function f1Tower(me, vuelta) {
+    const rows = [1, 2, 3], vec = [me - 1, me, me + 1].filter(n => n >= 1 && n <= 20 && rows.indexOf(n) < 0);
+    if (vec.length && vec[0] > 4) rows.push(0);
+    rows.push(...vec);
+    let s = `<rect x="8" y="8" width="128" height="${26 + rows.length * 22}" rx="10" fill="#0f172a" fill-opacity="0.82"/>` + TXT(72, 27, vuelta, { size: 11, fill: '#fde047' });
+    rows.forEach((n, i) => {
+      const y = 36 + i * 22;
+      if (!n) { s += TXT(72, y + 14, '···', { size: 12, op: 0.7 }); return; }
+      const yo = n === me;
+      s += `<rect x="12" y="${y}" width="120" height="20" rx="5" fill="${yo ? '#00593f' : '#1e293b'}"${yo ? ' stroke="#fde047" stroke-width="2"' : ''}/>` +
+        `<rect x="16" y="${y + 4}" width="4" height="12" rx="1" fill="${yo ? '#fde047' : F1_COL[(n * 7) % 10]}"/>` +
+        TXT(36, y + 15, 'P' + n, { size: 12, anchor: 'middle', fill: n <= 3 ? '#fde047' : '#ffffff' }) + TXT(88, y + 15, yo ? 'ISAC (tú)' : 'ISAC ' + n, { size: 11, fill: yo ? '#fde047' : '#e2e8f0' });
+    });
+    return s;
+  }
+  // recorrido de tu auto según la jugada (de tu lugar al nuevo)
+  function f1Path(p) {
+    const a = slot(p.from), b = slot(p.to), cx = f1cx, other = (x, y) => cx(y) + (x > cx(y) ? -48 : 48);
+    if (p.result === 'inc') { const y = a.y - 55; return `M ${a.x} ${a.y} Q ${other(a.x, y).toFixed(1)} ${y} ${a.x} ${a.y}`; }
+    if (p.result === 'sack') return `M ${a.x} ${a.y} C ${a.x + 60} ${a.y + 20} ${b.x - 60} ${b.y - 30} ${b.x} ${b.y}`;
+    if (p.from === p.to) return `M ${a.x} ${a.y} L ${a.x} ${a.y - 1}`;
+    const t = p.tier, ym = (a.y + b.y) / 2;
+    if (t === 3) {
+      // undercut: entra a pits, para y sale adelante
+      const px = y => (cx(y) + 178).toFixed(1), y1 = a.y - 50, y2 = b.y + 60;
+      let d = `M ${a.x} ${a.y} Q ${px(a.y)} ${a.y - 10} ${px(y1)} ${y1}`;
+      for (let y = y1 - 30; y > y2; y -= 30) d += ` L ${px(y)} ${y}`;
+      return d + ` L ${px(y2)} ${y2} Q ${px(b.y)} ${b.y + 20} ${b.x} ${b.y}`;
+    }
+    if (t === 5) {
+      // ráfaga: zigzag de carril en carril
+      const n = 4, st = (a.y - b.y) / n;
+      let d = `M ${a.x} ${a.y}`;
+      for (let i = 1; i <= n; i++) {
+        const y = a.y - st * i, x = i === n ? b.x : cx(y) + (i % 2 ? 50 : -50), yc = y + st / 2;
+        d += ` Q ${(cx(yc) + (i % 2 ? -50 : 50)).toFixed(1)} ${yc.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      }
+      return d;
+    }
+    if (t === 4) {
+      // frenada tardía: se tira por dentro de la curva (el lado contrario) y cierra la puerta
+      const xi = cx(ym) + (cx(ym) > 300 ? -95 : 95);
+      return `M ${a.x} ${a.y} C ${a.x} ${a.y - 40} ${xi.toFixed(1)} ${(ym + 50).toFixed(1)} ${xi.toFixed(1)} ${ym.toFixed(1)} S ${b.x} ${b.y + 40} ${b.x} ${b.y}`;
+    }
+    // T1 rebufo y T2 DRS: sale de la estela al otro carril y rebasa
+    const xo = other(a.x, ym);
+    return `M ${a.x} ${a.y} C ${a.x} ${a.y - 35} ${xo.toFixed(1)} ${(a.y - 45).toFixed(1)} ${xo.toFixed(1)} ${ym.toFixed(1)} S ${b.x} ${b.y + 35} ${b.x} ${b.y}`;
+  }
+  function f1Frame(y) { return frame(f1cx(y), y, F1_VIEW, 0.42); }
   SKINS.f1 = {
     id: 'f1', kind: 'grid', scroll: false, aspect: '600 / 760', strikeLabel: 'FALLAS', nombre: 'Fórmula 1', sticker: 'f1', hudLabel: 'POSICIÓN',
     subtitle: 'Responde lo más nicho posible: entre más rara tu respuesta, más autos rebasas.',
-    types: T(['Rebase en recta', 'Doble rebase', 'Undercut perfecto', 'Estrategia maestra', 'Remontada histórica'], ['🏎️', '✌️', '🔧', '🧠', '🚀']),
+    types: T(['Rebufo en la recta', 'Doble rebase con DRS', 'Undercut en pits', 'Frenada tardía', 'Ráfaga de rebases'], ['🏎️', '✌️', '🔧', '🔥', '🚀']),
     fail: { inc: { name: 'Sin rebase', emoji: '✕', text: 'Se acabaron los intentos: te quedas en tu posición.' }, sack: { name: 'Trompo', emoji: '🌀', text: 'Se acabó el reloj: pierdes 2 posiciones.' } },
     init: () => ({ pos: 20, podio: false, win: false }),
     ballLabel: st => `P${st.pos || 20}`,
-    intro: () => `Sales último (P20). Cada respuesta es una vuelta: entre más nicho, más autos rebasas (de 1 hasta 9). Llegar al <strong>podio<\/strong> = +30 y ganar la carrera (<strong>P1<\/strong>) = +40.`,
+    intro: () => `Sales último (P20) en una carrera en vivo contra otros 19 monoplazas ISAC. Cada respuesta es una vuelta: entre más nicho, más autos rebasas (de 1 hasta 9): rebufo, DRS, undercut en pits, frenada tardía o una ráfaga de rebases. Llegar al <strong>podio<\/strong> = +30 y ganar la carrera (<strong>P1<\/strong>) = +40.`,
     gain(st, tier) {
       const from = st.pos || 20, to = Math.max(1, from - F1_GAIN[tier]);
       let xb = 0;
@@ -1030,58 +1294,79 @@
     summaryTitle: (st, won) => (won ? (st.win ? '¡Ganaste la carrera desde P20!' : `¡Terminaste en P${st.pos}!`) : 'Abandono'),
     render(svg, st, ctx) {
       const { plays, done, lastDrawn, onPlay } = ctx;
-      svg.setAttribute('viewBox', '0 0 600 760');
-      let s = `<rect width="600" height="760" fill="#14532d"/><rect x="150" y="0" width="300" height="760" fill="#334155"/>`;
-      s += `<rect x="150" y="0" width="300" height="760" fill="none" stroke="#ffffff" stroke-width="6"/>`;
-      for (let i = 0; i < 40; i++) s += `<rect x="${i % 2 ? 138 : 450}" y="${i * 19}" width="12" height="19" fill="${i % 2 ? '#dc2626' : '#ffffff'}"/><rect x="${i % 2 ? 450 : 138}" y="${i * 19}" width="12" height="19" fill="${i % 2 ? '#ffffff' : '#dc2626'}"/>`;
-      for (let i = 0; i < 12; i++) s += `<rect x="${150 + i * 25}" y="${i % 2 ? 30 : 42}" width="25" height="12" fill="#fff"/>`;
-      s += `<rect x="150" y="54" width="300" height="104" fill="#fde047" opacity="0.12"/>` + TXT(500, 110, 'PODIO', { size: 16, fill: '#fde047' });
-      const me = done || !plays.length ? (st.pos || 20) : (plays[plays.length - 1].to);
-      const lp = plays[plays.length - 1], fresh = lp && plays.length - 1 > lastDrawn && lp.from !== lp.to && !reduceMotion();
+      fitView(svg);
+      const lp = plays[plays.length - 1], isNew = lp && plays.length - 1 > lastDrawn;
+      const me = done || !plays.length ? (st.pos || 20) : lp.to;
+      const fresh = isNew && lp.from !== lp.to && !reduceMotion();
       // en una vuelta nueva los autos arrancan donde estaban y los rebasados (o los que te rebasan) se recorren un lugar
       const empty = fresh ? lp.from : me, lo = fresh ? Math.min(lp.from, lp.to) : 0, hi = fresh ? Math.max(lp.from, lp.to) : -1;
+      let s = bgF1();
+      if (!done) [1, 2, 3, 4, 5].forEach(t => {
+        // a qué lugar llega cada nivel: marca junto al piano derecho (la torre tapa el lado izquierdo)
+        const p = Math.max(1, (st.pos || 20) - F1_GAIN[t]), { y } = slot(p), x = f1cx(y) + 110;
+        s += `<g opacity="0.9"><line x1="${(f1cx(y) + 66).toFixed(1)}" y1="${y}" x2="${(x - 14).toFixed(1)}" y2="${y}" stroke="${COLORS[t]}" stroke-dasharray="4 4" stroke-width="2"/><circle cx="${x.toFixed(1)}" cy="${y}" r="13" fill="${COLORS[t]}"/>${TXT(x.toFixed(1), y + 4, 'T' + t, { fill: '#0f172a', size: 11 })}<\/g>`;
+      });
       for (let pos = 1; pos <= 20; pos++) {
-        const { x, y } = slot(pos);
-        s += `<line x1="${x - 34}" y1="${y - 14}" x2="${x + 34}" y2="${y - 14}" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>` + TXT(pos % 2 ? 175 : 425, y + 5, 'P' + pos, { size: 11, op: 0.7 });
         if (pos === empty) continue;
-        const moving = fresh && pos >= lo && pos <= hi;
+        const { x, y } = slot(pos), moving = fresh && pos >= lo && pos <= hi;
         const dest = moving ? slot(lp.to < lp.from ? pos + 1 : pos - 1) : null;
-        s += `<g${moving ? ` class="kcar-move" data-dx="${dest.x - x}" data-dy="${dest.y - y}"` : ''}><rect x="${x - 12}" y="${y - 10}" width="24" height="30" rx="7" fill="#94a3b8"/><\/g>`;
+        s += `<g transform="translate(${x.toFixed(1)} ${y})"><g${moving ? ` class="kcar-move" data-dx="${(dest.x - x).toFixed(1)}" data-dy="${dest.y - y}"` : ''}>${f1Car(F1_COL[(pos * 7) % 10], '#e2e8f0', pos)}<\/g><\/g>`;
       }
-      if (!done) [1, 2, 3, 4, 5].forEach(t => { const p = Math.max(1, (st.pos || 20) - F1_GAIN[t]), { y } = slot(p); s += `<g opacity="0.85"><circle cx="${560}" cy="${y + 4}" r="13" fill="${COLORS[t]}"/>${TXT(560, y + 8, 'T' + t, { fill: '#0f172a', size: 11 })}<line x1="470" y1="${y + 4}" x2="545" y2="${y + 4}" stroke="${COLORS[t]}" stroke-dasharray="4 4" stroke-width="2"/><\/g>`; });
-      plays.forEach((p, i) => { s += `<g data-play="${i}" style="cursor:pointer">${TXT(40, 70 + i * 40, `${i + 1}·P${p.to}`, { size: 14, fill: p.result === 'gain' ? COLORS[p.tier] : '#fecaca', anchor: 'start' })}<title>${ctx.esc(this.tip(p))}<\/title><\/g>`; });
-      const last = plays[plays.length - 1], isNew = last && plays.length - 1 > lastDrawn;
-      const a = slot(isNew ? last.from : me), b = slot(me);
-      s += `<path id="kcar-path" d="M ${a.x} ${a.y + 5} C ${a.x} ${(a.y + b.y) / 2} ${b.x} ${(a.y + b.y) / 2} ${b.x} ${b.y + 5}" fill="none"/>`;
-      s += `<g id="kcar" transform="translate(${a.x} ${a.y + 5})"><rect x="-14" y="-17" width="28" height="36" rx="8" fill="#00593f" stroke="#fde047" stroke-width="3"/>${TXT(0, 6, 'ISAC', { size: 9 })}<\/g>`;
+      // vueltas anteriores: tocarlas muestra el detalle (chips arriba a la derecha de la vista, en el HUD)
+      const a = slot(isNew ? lp.from : me), b = slot(me);
+      s += `<path id="kcar-path" d="${isNew ? f1Path(lp) : `M ${b.x} ${b.y} L ${b.x} ${b.y - 1}`}" fill="none"/>`;
+      s += `<g id="kcar" transform="translate(${a.x.toFixed(1)} ${a.y})">${f1Car('#00593f', '#fde047', 'ISAC')}<\/g>`;
+      const vuelta = done ? 'FINAL' : `VUELTA ${Math.min(plays.length + (isNew ? 0 : 1), 5)}/5`;
+      let hud = `<g id="khud-tower">${f1Tower(isNew ? lp.from : me, vuelta)}<\/g>`;
+      const sw = svg.getBoundingClientRect().width || 600;
+      plays.forEach((p, i) => {
+        const ok = p.result === 'gain', x = sw - 6 - (plays.length - i) * 44;
+        hud += `<g data-play="${i}" style="cursor:pointer"><rect x="${x}" y="10" width="40" height="22" rx="11" fill="${ok ? COLORS[p.tier] : '#fecaca'}"/>${TXT(x + 20, 25, 'P' + p.to, { size: 11, fill: '#0f172a' })}<title>${ctx.esc(this.tip(p))}<\/title><\/g>`;
+      });
+      s += `<g id="khud">${hud}<\/g>`;
       svg.innerHTML = s;
       svg.querySelectorAll('g[data-play]').forEach(g => { const i = +g.dataset.play; g.addEventListener('click', () => onPlay(i)); g.addEventListener('mouseenter', () => onPlay(i)); });
-      if (isNew) {
-        const dur = 900 + Math.abs(last.from - last.to) * 90, ok = last.result === 'gain', col = ok ? COLORS[last.tier] : '#fecaca';
-        svg.querySelectorAll('.kcar-move').forEach(g => {
-          if (!g.animate || reduceMotion()) return;
-          g.animate([{ transform: 'translate(0px,0px)' }, { transform: `translate(${g.dataset.dx}px, ${g.dataset.dy}px)` }], { duration: dur * 0.9, delay: dur * 0.1, fill: 'forwards', easing: 'ease-in-out' });
-        });
-        animateBall(svg, 'kcar-path', 'kcar', {
-          dur, spin: last.result === 'sack' ? 720 : 0, streak: ok ? col : null,
-          done: () => {
-            if (ok) {
-              FX.burst(svg, b.x, b.y, [col, '#ffffff'], 8 + last.tier * 3, 30 + last.tier * 10);
-              FX.float(svg, b.x, b.y - 24, `P${last.to}`, col, 30 + last.tier * 3);
-              if (last.tier >= 4) FX.shake(svg, last.tier === 5 ? 9 : 5);
-              if (last.xb) {
-                FX.confetti(svg, 300, 40, 300, last.to === 1 ? 70 : 40);
-                FX.float(svg, 300, 200, this.eventText(last), '#fde047', 56, { delay: 150, dur: 2000 });
-                FX.flash(svg, '#fde047', 0.3);
-              }
-            } else if (last.result === 'sack') {
-              FX.burst(svg, b.x, b.y, ['#94a3b8', '#e2e8f0'], 14, 50, { dur: 1100 });
-              FX.float(svg, b.x, b.y - 24, '🌀 ' + this.fail.sack.name, '#fca5a5', 28);
-              FX.shake(svg, 7);
-            } else FX.float(svg, b.x, b.y - 24, this.fail.inc.name, '#fecaca', 26);
-          }
-        });
-      } else { const c = svg.querySelector('#kcar'); if (c) c.setAttribute('transform', `translate(${b.x} ${b.y + 5})`); }
+      if (!isNew) { camTo(svg, f1Frame(b.y)); return; }
+      if (camRaf) { cancelAnimationFrame(camRaf); camRaf = 0; }
+      cam = f1Frame(a.y); setView(svg, cam);
+      const ok = lp.result === 'gain', tier = ok ? lp.tier : 0, col = ok ? COLORS[tier] : '#fecaca';
+      const dur = lp.result === 'inc' ? 1300 : 1100 + Math.abs(lp.from - lp.to) * 190 + (tier === 3 ? 900 : 0);
+      svg.querySelectorAll('.kcar-move').forEach(g => {
+        if (!g.animate || reduceMotion()) return;
+        g.animate([{ transform: 'translate(0px,0px)' }, { transform: `translate(${g.dataset.dx}px, ${g.dataset.dy}px)` }], { duration: dur * 0.85, delay: dur * 0.12, fill: 'forwards', easing: 'ease-in-out' });
+      });
+      const grito = (t, c = '#ffffff') => pt => FX.float(svg, Math.max(cam.x + 80, Math.min(cam.x + cam.w - 80, pt.x)), pt.y - 40, t, c, 28, { dur: 1100, rise: 30 });
+      const humo = pt => FX.burst(svg, pt.x, pt.y + 20, ['#e5e7eb', '#94a3b8'], 10, 34, { dur: 900 });
+      const marks = [];
+      if (tier === 1) marks.push({ k: 0.15, fn: grito('rebufo') });
+      if (tier === 2) marks.push({ k: 0.12, fn: grito('DRS abierto', '#86efac') });
+      if (tier === 3) marks.push({ k: 0.12, fn: grito('a pits') }, { k: 0.5, fn: pt => { FX.ring(svg, pt.x, pt.y, '#fde047', 40, { w: 4 }); grito('⏱ 2.1 s', '#fde047')(pt); } });
+      if (tier === 4) marks.push({ k: 0.3, fn: humo }, { k: 0.36, fn: humo }, { k: 0.4, fn: grito('frenada tardía', '#fb923c') });
+      if (tier === 5) marks.push({ k: 0.2, fn: humo }, { k: 0.5, fn: humo }, { k: 0.75, fn: humo });
+      if (lp.result === 'sack') marks.push({ k: 0.15, fn: humo }, { k: 0.5, fn: humo });
+      hold(dur + 300);
+      animateBall(svg, 'kcar-path', 'kcar', {
+        dur, aim: true, spin: lp.result === 'sack' ? 720 : 0, streak: ok && tier >= 2 ? col : null, marks,
+        follow: pt => { cam = f1Frame(pt.y); setView(svg, cam); },
+        done: () => {
+          const tw = svg.querySelector('#khud-tower'); if (tw) tw.innerHTML = f1Tower(me, vuelta);
+          if (ok) {
+            FX.burst(svg, b.x, b.y, [col, '#ffffff'], 8 + tier * 3, 30 + tier * 10);
+            FX.float(svg, b.x, b.y - 30, `P${lp.to}`, col, 30 + tier * 3);
+            if (tier >= 4) FX.shake(svg, tier === 5 ? 9 : 5);
+            if (lp.xb) {
+              FX.confetti(svg, f1cx(b.y), b.y - 120, 300, lp.to === 1 ? 70 : 40);
+              FX.float(svg, f1cx(b.y), b.y - 90, this.eventText(lp), '#fde047', 52, { delay: 150, dur: 2000 });
+              FX.flash(svg, '#fde047', 0.3);
+              if (lp.to === 1) { hold(1400); camTo(svg, frame(f1cx(F1_TOP - 70), F1_TOP - 40, F1_VIEW, 0.5), 900); }
+            }
+          } else if (lp.result === 'sack') {
+            FX.burst(svg, b.x, b.y, ['#94a3b8', '#e2e8f0'], 14, 50, { dur: 1100 });
+            FX.float(svg, b.x, b.y - 30, '🌀 ' + this.fail.sack.name, '#fca5a5', 28);
+            FX.shake(svg, 7);
+          } else FX.float(svg, Math.max(cam.x + 90, Math.min(cam.x + cam.w - 90, b.x)), b.y - 30, '✕ ' + this.fail.inc.name, '#fecaca', 26);
+        }
+      });
     }
   };
 
@@ -1929,15 +2214,44 @@
       EMBEDDED_INDEX.splice(0, EMBEDDED_INDEX.length, ...DEV.idx);
       Object.assign(EMBEDDED_PUZZLES, DEV.puz);
       const c = SK_DE[DEV.cancha];
+      const skinDe = window.krillionSkinFor;
+      // ?cancha= sin ?dia= abre el día más próximo (hoy o después; si no hay, el último pasado) de ESE deporte, para
+      // probar la cancha con sus propias preguntas (p. ej. f1 -> el viernes de Fórmula 1, no el fútbol de hoy)
+      if (c && !DEV.dia && typeof skinDe === 'function') {
+        const p2 = n => String(n).padStart(2, '0'), t = new Date();
+        const hoy = (window.ISAC_PROGRESO && ISAC_PROGRESO.hoy && ISAC_PROGRESO.hoy()) || (t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()));
+        const mios = DEV.idx.filter(x => x && x.date && DEV.puz[x.date] && skinDe(x.sport) === c).map(x => x.date).sort();
+        const dia = mios.find(d => d >= hoy) || mios[mios.length - 1];
+        if (dia && dia !== hoy) DEV.dia = dia;
+      }
       if (c && KRILLION_SKINS[c]) window.krillionSkinFor = () => c;
       const marca = document.createElement('div');
       marca.id = 'k-dev';
-      marca.textContent = 'DEV' + (c ? ' · ' + KRILLION_SKINS[c].nombre : '') + ' · no suma';
-      marca.title = 'Modo developers: lo que juegues aquí no se guarda ni suma puntos';
+      marca.textContent = 'DEV' + (c ? ' · ' + KRILLION_SKINS[c].nombre : '') + (DEV.fijo ? ' · ↻ reiniciar' : ' · no suma');
+      marca.title = DEV.fijo ? 'Versión congelada de developers (no suma). Toca para jugarla otra vez desde cero.' : 'Modo developers: lo que juegues aquí no se guarda ni suma puntos';
       // va en la esquina superior derecha de la tarjeta de la pregunta (junto a "JUGADA x DE 5"): no tapa teclado ni cancha
       marca.style.cssText = 'position:fixed;z-index:90;top:calc(4px + env(safe-area-inset-top));right:8px;white-space:nowrap;' +
-        'background:#7c2d12;color:#fff;font:800 10px Sora,system-ui,sans-serif;letter-spacing:.05em;padding:2px 8px;border-radius:999px;pointer-events:none;opacity:.92;';
+        'background:#7c2d12;color:#fff;font:800 10px Sora,system-ui,sans-serif;letter-spacing:.05em;padding:2px 8px;border-radius:999px;opacity:.92;' +
+        (DEV.fijo ? 'cursor:pointer;' : 'pointer-events:none;');
       (document.body || document.documentElement).appendChild(marca);
+      if (DEV.fijo) {
+        // VERSIÓN CONGELADA (krillion/dev/<cancha>/): reiniciar borra solo las claves de ESTA cancha (dev|<cancha>|...)
+        const reiniciar = () => {
+          if (!confirm('¿Jugar ' + (c ? KRILLION_SKINS[c].nombre : 'este Krillion') + ' otra vez desde cero? (versión de prueba, no suma)')) return;
+          const ls = window.localStorage, borrar = [];
+          for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(DEV.pre) === 0) borrar.push(k); }
+          borrar.forEach(k => { try { ls.removeItem(k.slice(DEV.pre.length)); } catch (e) {} });
+          location.reload();
+        };
+        marca.addEventListener('click', reiniciar);
+        // la flecha de regreso (la del juego y la de la capa del celular) va a Developers, no al hub de jugadores
+        const raiz = new URL(window.KRILLION_DEV_FIJO.raiz || '../../../', location.href).href;
+        const volver = new URL(DEV.volver || raiz + 'dev-juegos.html#krillion', location.href).href;
+        const flechas = () => document.querySelectorAll('a[href]').forEach(a => {
+          if (a.href === raiz || a.href === raiz + 'index.html') { a.href = volver; a.setAttribute('aria-label', 'Volver a Developers'); }
+        });
+        flechas(); setInterval(flechas, 500);
+      }
       const pegar = () => {
         const pr = document.getElementById('k-prompt'), r = pr && pr.getBoundingClientRect();
         if (r && r.width) { marca.style.top = (r.top + 6) + 'px'; marca.style.right = Math.max(4, innerWidth - r.right + 8) + 'px'; }
