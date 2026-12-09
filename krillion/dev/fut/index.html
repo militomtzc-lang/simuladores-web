@@ -224,7 +224,7 @@
    krillion_score.html (entre los marcadores krillion-skins). El motor (preguntas, reloj, intentos, strikes,
    puntaje por rareza T1-T5 = 20-100 + bono de tiempo) es el mismo en todos los deportes; cada skin decide:
    cómo avanza la jugada, el bono grande del deporte (xb), los nombres y el dibujo.
-   - nfl / fut / multi: cancha vertical que se recorre de la yarda/metro 10 a la 100 (la cámara sigue al balón).
+   - nfl / fut / nhl / multi: cancha vertical que se recorre de la yarda/metro 10 a la 100 (la cámara sigue al balón).
    - nba: media cancha, cada respuesta es un tiro desde una zona distinta (sin scroll).
    - mlb: diamante; sencillo, doble, triple o jonrón y las carreras son el bono (3 outs = fin).
    - f1: parrilla de 20 autos; remontas posiciones; podio y victoria dan bono.
@@ -572,15 +572,16 @@
     const last = plays[plays.length - 1];
     const isNew = last && plays.length - 1 > lastDrawn;
     // equipos siempre en la cancha (fútbol): ISAC en verde, rival en azul, acomodados alrededor del balón
-    if (sk.squad) s += `<g id="ksquad" pointer-events="none">${isNew ? sk.squad(last.from, last.x1 ?? 300) : sk.squad(st.yard, st.bx ?? 300)}<\/g>`;
+    if (sk.squad) s += `<g id="ksquad" pointer-events="none">${isNew ? sk.squad(last.from, last.x1 ?? 300, plays.length - 1) : sk.squad(st.yard, st.bx ?? 300, plays.length)}<\/g>`;
     plays.forEach((p, i) => {
       const d = (sk.path && sk.path(p)) || fieldPath(p), col = p.result === 'gain' ? sk.types[p.tier].color : p.result === 'inc' ? '#fecaca' : '#ef4444';
-      const y2 = p.result === 'inc' ? Math.min(Y(100) - 10, Y(p.from) + 150) : p.td ? (p.gy ?? GOAL_Y) : Y(p.to);
+      const e2 = sk.endPt && p.result === 'inc' ? sk.endPt(p) : null;
+      const y2 = e2 ? e2[1] : p.result === 'inc' ? Math.min(Y(100) - 10, Y(p.from) + 150) : p.td ? (p.gy ?? GOAL_Y) : Y(p.to);
       s += `<g data-play="${i}" style="cursor:pointer">`;
       s += `<path id="kp${i}" d="${d}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round"${p.result === 'inc' ? ' stroke-dasharray="10 10"' : ''} opacity="${i === plays.length - 1 && !done ? 1 : 0.85}"><title>${ctx.esc(sk.tip(p))}<\/title><\/path>`;
       s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="26"/>`;
       s += `<circle cx="${p.x1 ?? 300}" cy="${Y(p.from)}" r="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
-      if (p.result === 'inc') s += TXT(p.x2, y2 + 10, '✕', { fill: '#fecaca', size: 30, stroke: '#0f172a' });
+      if (p.result === 'inc') s += TXT(e2 ? e2[0] : p.x2, y2 + 10, '✕', { fill: '#fecaca', size: 30, stroke: '#0f172a' });
       // el letrero del gol de la jugada nueva sale hasta que el balón entra (antes se veía desde el saque)
       if (p.td && !(sk.coreo && i === plays.length - 1 && i > lastDrawn)) s += TXT(sk.net ? 300 : p.x2, sk.net ? Y(100) - 24 : Y(100) + 46, sk.goalShortUpper, { fill: '#fde047', size: 40, font: 'Darker Grotesque, sans-serif', stroke: '#0f172a', sw: 6 });
       s += TXT(p.x1 ?? 300, Y(p.from) - 14, i + 1, { size: 16, stroke: '#0f172a', sw: 3 });
@@ -612,8 +613,9 @@
   // balón con sombra y estela, y al caer: anillo, partículas y yardas flotando (más grandes entre más nicho).
   function fieldPlayFx(sk, svg, last, done, plays) {
     const x1 = last.x1 ?? 300, y1 = Y(last.from), gain = last.result === 'gain';
-    const x2 = last.result === 'sack' ? x1 : (last.x2 ?? x1);
-    const y2 = last.result === 'inc' ? Math.min(Y(100) - 10, y1 + 150) : last.td ? (last.gy ?? GOAL_Y) : Y(last.to);
+    const e2 = sk.endPt && last.result === 'inc' ? sk.endPt(last) : null;
+    const x2 = e2 ? e2[0] : last.result === 'sack' ? x1 : (last.x2 ?? x1);
+    const y2 = e2 ? e2[1] : last.result === 'inc' ? Math.min(Y(100) - 10, y1 + 150) : last.td ? (last.gy ?? GOAL_Y) : Y(last.to);
     const tier = gain ? last.tier : 0, col = gain ? sk.types[tier].color : '#fecaca';
     // vuelo más lento (v2026-12-05b) para que se vea la jugada entera; entre más yardas, más largo. El sack sigue siendo un golpe seco
     const dur0 = last.result === 'sack' ? 520 : 1000 + Math.min(2200, Math.abs(y2 - y1) * 3);
@@ -623,10 +625,11 @@
     // llegada); el balón vuela con la cámara quieta, así se ve todo el dibujo del pase. Al caer, la cámara vuelve a acercarse.
     // el encuadre abarca todo el dibujo de la jugada (en fútbol el centro pasa por la banda aunque salga y llegue al centro)
     const kp = sk.path && svg.querySelector(`#kp${plays.length - 1}`), bb = kp && kp.getBBox ? kp.getBBox() : null;
-    // NFL y pista (2026-12-08b): en un acierto la cámara corre junto con el balón (se siente cuánto avanzas); fútbol
-    // conserva el encuadre de la jugada completa porque su coreografía (pared, centro, contragolpe) necesita verse entera
-    const seguir = !sk.coreo && gain && !reduceMotion(), HS = ZOOM_H * 1.3;
-    const fr = seguir ? frame(x1, y1, HS, 0.3) : bb && bb.width + bb.height > 0 ? playFrame(bb.x, bb.y, bb.x + bb.width, bb.y + bb.height) : playFrame(x1, y1, x2, y2), c0 = cam || fr;
+    // CÁMARA (2026-12-08c, pedido de Emilio): en todas las canchas largas la cámara se queda con el mismo zoom cercano y
+    // corre junto con el balón; ya no se abre para mostrar la jugada completa. Así un pase largo recorre muchas pantallas
+    // y se siente cuánto más avanzas que con un pase corto.
+    const seguir = !reduceMotion(), HS = ZOOM_H;
+    const fr = seguir ? frame(x1, y1, HS, 0.45) : bb && bb.width + bb.height > 0 ? playFrame(bb.x, bb.y, bb.x + bb.width, bb.y + bb.height) : playFrame(x1, y1, x2, y2), c0 = cam || fr;
     const tFr = reduceMotion() ? 0 : Math.round(Math.max(350, Math.min(1000, 320 + Math.hypot(fr.y - c0.y, fr.h - c0.h) * 0.9)));
     camTo(svg, fr, tFr || undefined);
     hold(tFr + dur + 200);
@@ -635,7 +638,10 @@
     // compañero (y en jugadas grandes un defensa que no alcanza): solo decoran. Fútbol trae su propia coreografía (sk.coreo)
     // los equipos fijos se apartan mientras corre la jugada (la coreografía trae sus propios jugadores) y vuelven al final
     const sq = svg.querySelector('#ksquad');
-    if (sq && sq.animate && !reduceMotion()) sq.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+    if (sq && sk.squadRun && !reduceMotion()) {
+      // pista: los rivales también corren (menos que un acierto grande): los rebasas o te rebasan si fallas
+      sq.querySelectorAll('.kr').forEach((r, i) => { if (r.animate) r.animate([{ transform: 'translate(0px,0px)' }, { transform: `translate(0px, ${(sk.squadRun * (0.8 + 0.1 * (i % 4))).toFixed(0)}px)` }], { duration: dur, easing: 'ease-in-out', fill: 'forwards' }); });
+    } else if (sq && sq.animate && !reduceMotion()) sq.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
     if (sk.coreo) sk.coreo(svg, last, { x1, y1, x2, y2, dur });
     else if (pass && !reduceMotion() && sk.mate) {
       const L = FX.layer(svg);
@@ -657,7 +663,7 @@
       aim: sk.id === 'nfl' || sk.id === 'legacy', spin: sk.id === 'nfl' || sk.id === 'legacy' ? 0 : 900,
       trail: gain, streak: gain && tier >= 4 ? col : null,
       ...(sk.ballOpts ? sk.ballOpts(svg, last) : {}),
-      ...(seguir ? { follow: pt => { if (camRaf) { cancelAnimationFrame(camRaf); camRaf = 0; } cam = frame(pt.x, pt.y, HS, 0.32); setView(svg, cam); } } : {}),
+      ...(seguir ? { follow: pt => { if (camRaf) { cancelAnimationFrame(camRaf); camRaf = 0; } cam = frame(pt.x, pt.y, HS, 0.45); setView(svg, cam); } } : {}),
       done: () => {
         if (gain) {
           FX.ring(svg, x2, y2, col, 40 + tier * 14);
@@ -693,7 +699,7 @@
         if (done) setTimeout(() => camTo(svg, overview(sk, plays), 1300), last.td ? 1700 : 350);
         if (sq && sk.squad) {
           // los equipos se acomodan en la nueva posición del balón (con gol, otra vez desde tu área)
-          sq.innerHTML = sk.squad(last.td ? sk.start : last.result === 'inc' ? last.from : last.to, last.td ? 300 : xN);
+          sq.innerHTML = sk.squad(last.td ? sk.start : last.result === 'inc' ? last.from : last.to, last.td ? 300 : xN, plays.length);
           if (sq.getAnimations) sq.getAnimations().forEach(a => a.cancel());
           if (sq.animate && !reduceMotion()) sq.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: last.td ? 2200 : 900, fill: 'forwards' });
         }
@@ -783,6 +789,23 @@
   const ballFut = () => `<circle r="12" fill="#fff" stroke="#0f172a" stroke-width="2"/><path d="M0 -5 L5 -1 L3 5 L-3 5 L-5 -1 Z" fill="#0f172a"/>`;
   // jugador visto desde arriba: hombros + casco/cabeza + número
   const player = (c, n, num) => `<ellipse rx="15" ry="9" fill="${c}" stroke="#0f172a" stroke-width="2"/><circle r="7" fill="${c}" stroke="${n}" stroke-width="2"/>${TXT(0, 4, num, { size: 9, fill: n })}`;
+  // pista (2026-12-08c): corredores rivales en los otros carriles, alrededor de ti (unos adelante, otros atrás). Cambian
+  // de lugar en cada vuelta (n = jugadas hechas). Solo decoran.
+  const MULTI_COL = ['#ef4444', '#3b82f6', '#f97316', '#a855f7', '#14b8a6', '#eab308', '#ec4899', '#0ea5e9'];
+  const corredor = (c, n) => `<ellipse rx="13" ry="8" fill="${c}" stroke="#0f172a" stroke-width="2"/><circle r="6" fill="#f5d0a9" stroke="#0f172a" stroke-width="1.5"/>${TXT(0, -11, n, { size: 9, fill: '#ffffff', stroke: '#0f172a', sw: 3 })}`;
+  function multiSquad(m, bx, n = 0) {
+    const yb = Y(m), carriles = [100, 180, 260, 340, 420, 500];
+    const mio = carriles.reduce((a, c) => (Math.abs(c - bx) < Math.abs(a - bx) ? c : a), carriles[0]);
+    // los carriles más cercanos al tuyo primero (en celular solo se ven tus vecinos)
+    const off = [[60, -45, 120, -90, 25], [-30, 85, -80, 140, 40], [110, 20, -60, 70, -120]][n % 3];
+    let o = '', k = 0;
+    carriles.filter(x => x !== mio).sort((a, b) => Math.abs(a - mio) - Math.abs(b - mio)).forEach(x => {
+      const y = Math.max(Y(0) + 10, Math.min(Y(100) - 20, yb + off[k]));
+      o += `<g transform="translate(${x} ${y.toFixed(0)})"><g class="kr">${corredor(MULTI_COL[(k + n * 3) % MULTI_COL.length], (k + n * 5) % 9 + 2)}<\/g><\/g>`;
+      k++;
+    });
+    return o;
+  }
   const ballMulti = () => `<circle r="12" fill="#00593f" stroke="#fff" stroke-width="3"/>${TXT(0, 5, 'I', { size: 14 })}`;
 
   const COLORS = { 1: '#fde047', 2: '#86efac', 3: '#7dd3fc', 4: '#fb923c', 5: '#e879f9' };
@@ -875,7 +898,7 @@
     if (!g) return {};
     const ks = futKs(svg, g), o = { aim: false, arc: 0, lift: 0, marks: [] };
     const anillo = (c, r) => pt => FX.ring(svg, pt.x, pt.y, c, r, { w: 4, dur: 500 });
-    const grito = t => pt => FX.float(svg, Math.max(90, Math.min(FW - 90, pt.x)), pt.y - 30, t, '#ffffff', 30, { dur: 1100, rise: 30 });
+    const grito = t => pt => { const l = cam ? cam.x : 0, r = cam ? cam.x + cam.w : FW; FX.float(svg, Math.max(l + 70, Math.min(r - 70, pt.x)), pt.y - 30, t, '#ffffff', 30, { dur: 1100, rise: 30 }); };
     if (g.kind === 'libre') Object.assign(o, { arc: 80, lift: 0.3, spin: 1500, arcWin: [0, 1] });
     else if (g.kind === 'toque') Object.assign(o, { spin: 720 });
     else if (g.kind === 'pared') { Object.assign(o, { spin: 900 }); o.marks.push({ k: ks[0], fn: anillo('#86efac', 34) }, { k: ks[0], fn: grito('pared') }); }
@@ -957,6 +980,214 @@
     }
   }
 
+  // =====================================================================================================
+  // HOCKEY / NHL (2026-12-08): pista de hielo vertical con proporciones NHL (200 × 85 pies). Se juega como fútbol (mismas
+  // reglas: 3/8/15/25/50 por nivel, gol +70, icing −5) y cambia el dibujo: entre tu línea de gol (metro 0) y la rival (100)
+  // hay 178 pies; las líneas azules caen en el 36 y el 64 y la roja en el 50. T1 pase de stick a stick · T2 pared (dar y
+  // recibir) · T3 pase largo que cruza la línea azul · T4 entrada a la zona por la banda · T5 escapada. El gol depende de
+  // la jugada: tiro de muñeca (T1/T2), rebote (T3), one-timer (T4), finta del portero (T5) y slapshot desde la línea azul
+  // si llegas de lejos. Fallas: tiro detenido (el portero o un defensa lo frena y suena el silbato) e icing (el disco cruza
+  // toda la pista; faceoff en tu zona). Después de un gol, faceoff.
+  // =====================================================================================================
+  const HK_AZUL = 64, HK_R = 190;                 // línea azul rival (metro 64) y radio de las esquinas (28 pies)
+  const HK_Y0 = Y(0) - 74, HK_Y1 = Y(100) + 74;   // bardas de los fondos (11 pies detrás de cada línea de gol)
+  function bgHockey() {
+    const L = 'fill="none" stroke-width="5"', x0 = 14, x1 = FW - 14, r = HK_R;
+    let s = `<rect x="0" y="0" width="${FW}" height="${FH}" fill="#0f172a"/>`;
+    // hielo con esquinas redondeadas y barda
+    const borde = `M ${x0 + r} ${HK_Y0} L ${x1 - r} ${HK_Y0} Q ${x1} ${HK_Y0} ${x1} ${HK_Y0 + r} L ${x1} ${HK_Y1 - r} Q ${x1} ${HK_Y1} ${x1 - r} ${HK_Y1} L ${x0 + r} ${HK_Y1} Q ${x0} ${HK_Y1} ${x0} ${HK_Y1 - r} L ${x0} ${HK_Y0 + r} Q ${x0} ${HK_Y0} ${x0 + r} ${HK_Y0} Z`;
+    s += `<path d="${borde}" fill="#eef6fb" stroke="#facc15" stroke-width="10"/>`;
+    for (let i = 0; i < 9; i++) s += `<line x1="${40 + i * 70}" y1="${HK_Y0}" x2="${-60 + i * 70}" y2="${HK_Y1}" stroke="#dbeafe" stroke-width="22" opacity="0.5"/>`;
+    s += `<path d="${borde}" fill="none" stroke="#facc15" stroke-width="10"/>`;
+    // líneas de gol, azules y roja
+    [0, 100].forEach(m => { s += `<line x1="${x0 + 30}" y1="${Y(m)}" x2="${x1 - 30}" y2="${Y(m)}" stroke="#dc2626" stroke-width="3"/>`; });
+    [100 - HK_AZUL, HK_AZUL].forEach(m => { s += `<line x1="${x0}" y1="${Y(m)}" x2="${x1}" y2="${Y(m)}" stroke="#2563eb" stroke-width="14"/>`; });
+    s += `<line x1="${x0}" y1="${Y(50)}" x2="${x1}" y2="${Y(50)}" stroke="#dc2626" stroke-width="12"/><line x1="${x0}" y1="${Y(50)}" x2="${x1}" y2="${Y(50)}" stroke="#ffffff" stroke-width="3" stroke-dasharray="14 10"/>`;
+    // círculos de faceoff: centro, zonas de ataque/defensa (a 20 pies de la línea de gol) y puntos de zona neutral
+    const circ = (cx, cy, col) => `<circle cx="${cx}" cy="${cy}" r="100" stroke="${col}" ${L}/><circle cx="${cx}" cy="${cy}" r="9" fill="${col}"/>` +
+      [-1, 1].map(k => `<line x1="${cx - 18}" y1="${cy + k * 22}" x2="${cx - 50}" y2="${cy + k * 22}" stroke="${col}" stroke-width="3"/><line x1="${cx + 18}" y1="${cy + k * 22}" x2="${cx + 50}" y2="${cy + k * 22}" stroke="${col}" stroke-width="3"/>`).join('');
+    s += `<circle cx="300" cy="${Y(50)}" r="100" stroke="#2563eb" ${L}/><circle cx="300" cy="${Y(50)}" r="7" fill="#2563eb"/>`;
+    [[11.2, 1], [100 - 11.2, -1]].forEach(([m]) => { s += circ(145, Y(m), '#dc2626') + circ(455, Y(m), '#dc2626'); });
+    [100 - HK_AZUL + 3, HK_AZUL - 3].forEach(m => { s += `<circle cx="145" cy="${Y(m)}" r="9" fill="#dc2626"/><circle cx="455" cy="${Y(m)}" r="9" fill="#dc2626"/>`; });
+    // áreas del portero y redes
+    [[Y(0), 1], [Y(100), -1]].forEach(([y, d]) => {
+      s += `<path d="M 260 ${y} A 40 40 0 0 ${d > 0 ? 1 : 0} 340 ${y} Z" fill="#7dd3fc" fill-opacity="0.55" stroke="#dc2626" stroke-width="3"/>`;
+    });
+    s += `<rect x="270" y="${Y(0) - 26}" width="60" height="26" fill="#ffffff" fill-opacity="0.35" stroke="#dc2626" stroke-width="4"/>`;
+    // red rival en #knet (se infla con el gol)
+    let red = `<rect x="268" y="${Y(100)}" width="64" height="28" fill="#ffffff" fill-opacity="0.35"/>`;
+    for (let k = 1; k < 6; k++) red += `<line x1="${268 + k * 10.7}" y1="${Y(100)}" x2="${268 + k * 10.7}" y2="${Y(100) + 28}" stroke="#94a3b8" stroke-width="1.5"/>`;
+    s += `<g id="knet">${red}<\/g>`;
+    s += `<path d="M 268 ${Y(100)} L 268 ${Y(100) + 28} L 332 ${Y(100) + 28} L 332 ${Y(100)}" fill="none" stroke="#dc2626" stroke-width="5"/>`;
+    s += `<rect id="endzone" x="${x0 + 30}" y="${Y(100)}" width="${x1 - x0 - 60}" height="2" fill="#dc2626" opacity="0"/>`;
+    // nombres de zona (en vez de metros: en hockey se habla de zonas)
+    s += TXT(300, Y(18), 'TU ZONA', { size: 26, fill: '#94a3b8', op: 0.55, font: 'Darker Grotesque, sans-serif' });
+    s += TXT(300, Y(43), 'ZONA NEUTRAL', { size: 22, fill: '#94a3b8', op: 0.45, font: 'Darker Grotesque, sans-serif' });
+    s += TXT(300, Y(82), 'ZONA RIVAL', { size: 26, fill: '#94a3b8', op: 0.55, font: 'Darker Grotesque, sans-serif' });
+    s += TXT(300, Y(50) + 8, 'ISAC', { size: 30, fill: '#00593f', op: 0.35, font: 'Darker Grotesque, sans-serif' });
+    // portero rival en su área (se lanza o ataja)
+    s += `<g id="kkeeper" transform="translate(300 ${Y(100) - 16})"><g class="kk">${hkGoalie()}<\/g><\/g>`;
+    return s;
+  }
+  // jugador de hockey visto desde arriba: casco, hombros, número y stick
+  const hkSkater = (c, n, num, side = 1) => `<line x1="${side * 6}" y1="2" x2="${side * 20}" y2="18" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round"/><line x1="${side * 20}" y1="18" x2="${side * 27}" y2="17" stroke="#7c2d12" stroke-width="4.5" stroke-linecap="round"/>` + player(c, n, num);
+  const hkIsac = n => `<ellipse rx="17" ry="11" fill="#fde047" opacity="0.9"/>` + hkSkater('#00593f', '#fde047', n);
+  const hkRival = n => hkSkater('#dc2626', '#ffffff', n, -1);
+  const hkGoalie = () => `<rect x="-20" y="-8" width="40" height="16" rx="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>` + player('#dc2626', '#ffffff', 30) + `<rect x="10" y="-6" width="12" height="12" rx="3" fill="#7c2d12"/>`;
+  const ballPuck = () => `<ellipse rx="10" ry="7" fill="#0f172a" stroke="#475569" stroke-width="1.5"/><ellipse rx="10" ry="3" cy="-2" fill="#334155"/>`;
+  // formación alrededor del disco: ISAC (verde) ataca hacia abajo, el rival (rojo) defiende entre el disco y su portería
+  function hkSquad(m, bx) {
+    const yb = Y(m), lim = Y(100) - 50, cy = y => Math.max(Y(0) - 40, Math.min(lim, y)), cx = x => Math.max(50, Math.min(FW - 50, x));
+    const fig = (x, y, html) => `<g transform="translate(${cx(x).toFixed(0)} ${cy(y).toFixed(0)})">${html}<\/g>`;
+    let o = fig(bx - 4, yb - 22, hkIsac(97));
+    o += fig(bx - 160, yb + 60, hkIsac(19)) + fig(bx + 150, yb + 85, hkIsac(88)) + fig(bx - 120, yb - 140, hkIsac(4)) + fig(bx + 110, yb - 150, hkIsac(8));
+    const ld = Math.min(yb + 200, lim - 20);
+    o += fig(bx - 90, yb + 70, hkRival(13)) + fig(170 + (bx - 300) * 0.3, ld, hkRival(44)) + fig(430 + (bx - 300) * 0.3, ld - 10, hkRival(2));
+    o += fig(bx + 120, yb + 150, hkRival(91)) + fig(bx - 170, yb + 170, hkRival(71));
+    return o;
+  }
+  function hkGeom(p) {
+    if (!p) return null;
+    const x1 = p.x1 ?? 300, y1 = Y(p.from), net = Y(100) + 14;
+    const g = { x1, y1, segs: [], kind: '' }, seg = (d, t) => g.segs.push({ d, t });
+    if (p.result === 'inc') {
+      // tiro detenido: cerca del arco lo ataja el portero; de lejos lo bloquea un defensa
+      const cerca = p.from >= 70;
+      g.kind = 'detenido'; g.cerca = cerca;
+      g.x2 = cerca ? 300 + (x1 >= 300 ? 12 : -12) : clampX(x1 + (x1 >= 300 ? -40 : 40)); g.y2 = cerca ? Y(100) - 22 : Math.min(y1 + 230, Y(100) - 90);
+      seg(`L ${g.x2} ${g.y2}`, 'tiro');
+    } else if (p.result === 'sack') {
+      // icing: lo despejas desde tu lado y cruza toda la pista hasta pasar la línea de gol rival
+      g.kind = 'icing'; g.x2 = x1 >= 300 ? 150 : 450; g.y2 = Y(100) + 40;
+      seg(`L ${g.x2} ${g.y2}`, 'despeje');
+    } else {
+      const x2 = p.x2 ?? x1, y2 = p.td ? (p.gy ?? net) : Y(p.to), sd = x2 >= x1 ? 1 : -1;
+      g.x2 = x2; g.y2 = y2;
+      if (p.td && p.tier <= 4 && p.from < HK_AZUL) {
+        g.kind = 'slap';
+        const xb = clampX(x1), yb = Math.max(y1, Y(HK_AZUL) + 10);
+        if (yb > y1 + 5) seg(`L ${xb} ${yb}`, 'conduce');
+        g.shot = [xb, yb]; seg(`L ${x2} ${y2}`, 'tiro');
+      } else if (p.tier === 1) {
+        g.kind = 'muneca';
+        if (p.td) { g.shot = [clampX(x2 - sd * 60), Y(100) - 120]; seg(`L ${g.shot[0]} ${g.shot[1]}`, 'pase'); seg(`L ${x2} ${y2}`, 'tiro'); }
+        else seg(`L ${x2} ${y2}`, 'pase');
+      } else if (p.tier === 2) {
+        g.kind = 'pared';
+        g.wall = [clampX(x1 + (x2 >= 300 ? -1 : 1) * 130), Math.round(y1 + ((p.td ? Y(100) - 120 : y2) - y1) * 0.45)];
+        seg(`L ${g.wall[0]} ${g.wall[1]}`, 'pase');
+        if (p.td) { g.shot = [clampX(x2 - sd * 40), Y(100) - 120]; seg(`L ${g.shot[0]} ${g.shot[1]}`, 'pase'); seg(`L ${x2} ${y2}`, 'tiro'); }
+        else seg(`L ${x2} ${y2}`, 'pase');
+      } else if (p.tier === 3) {
+        g.kind = 'largo';
+        if (p.td) {
+          // pase largo, tiro, el portero da rebote y lo empujas
+          g.shot = [clampX(x1 + sd * 80), Y(100) - 150]; g.pad = [300 + sd * 14, Y(100) - 24]; g.reb = [300 - sd * 60, Y(100) - 60];
+          seg(`L ${g.shot[0]} ${g.shot[1]}`, 'pase'); seg(`L ${g.pad[0]} ${g.pad[1]}`, 'tiro'); seg(`L ${g.reb[0]} ${g.reb[1]}`, 'rebote'); seg(`L ${x2} ${y2}`, 'tiro');
+        } else seg(`L ${x2} ${y2}`, 'pase');
+      } else if (p.tier === 4) {
+        // entrada a la zona por la banda (pegado a la barda) y pase al centro; con gol, one-timer desde el slot
+        g.kind = 'entrada';
+        const xw = x2 >= 300 ? 70 : 530, yw = Math.round(p.td ? Math.max(y1 + 60, Y(100) - 170) : y1 + (y2 - y1) * 0.65);
+        g.wing = [xw, yw];
+        seg(`Q ${((x1 + xw) / 2).toFixed(0)} ${(y1 + (yw - y1) * 0.3).toFixed(0)} ${xw} ${yw}`, 'conduce');
+        if (p.td) { g.slot = [300 + (x2 >= 300 ? 1 : -1) * 25, Y(100) - 95]; seg(`L ${g.slot[0]} ${g.slot[1]}`, 'pase'); seg(`L ${x2} ${y2}`, 'tiro'); }
+        else seg(`L ${x2} ${y2}`, 'pase');
+      } else {
+        // escapada: sales solo; con gol, finta (el disco va de un lado al otro frente al portero) y adentro
+        g.kind = 'escapada';
+        if (p.td) {
+          const ya = Y(100) - 70;
+          g.deke = [300 + sd * 45, ya];
+          seg(`Q ${((x1 + 300) / 2).toFixed(0)} ${((y1 + ya) / 2).toFixed(0)} ${300 - sd * 30} ${ya - 40}`, 'conduce');
+          seg(`Q ${300} ${ya - 10} ${g.deke[0]} ${ya}`, 'finta'); seg(`L ${x2} ${y2}`, 'tiro');
+        } else seg(`Q ${((x1 + x2) / 2 - sd * 40).toFixed(0)} ${((y1 + y2) / 2).toFixed(0)} ${x2} ${y2}`, 'conduce');
+      }
+    }
+    g.d = `M ${x1} ${y1} ` + g.segs.map(q => q.d).join(' ');
+    return g;
+  }
+  const HK_NOMBRE = { slap: '¡SLAPSHOT!', muneca: '¡TIRO DE MUÑECA!', pared: '¡TIRO DE MUÑECA!', largo: '¡REBOTE!', entrada: '¡ONE-TIMER!', escapada: '¡FINTA Y GOL!' };
+  function hkBallOpts(svg, last) {
+    const g = hkGeom(last);
+    if (!g) return {};
+    const ks = futKs(svg, g), o = { aim: false, arc: 0, lift: 0, spin: 0, marks: [] };
+    const anillo = (c, r) => pt => FX.ring(svg, pt.x, pt.y, c, r, { w: 4, dur: 500 });
+    const grito = (t, c = '#0f172a') => pt => { const l = cam ? cam.x : 0, r = cam ? cam.x + cam.w : FW; FX.float(svg, Math.max(l + 80, Math.min(r - 80, pt.x)), pt.y - 30, t, c === '#0f172a' ? '#ffffff' : c, 28, { dur: 1100, rise: 30 }); };
+    const i = t => g.segs.findIndex(q => q.t === t);
+    if (g.kind === 'largo' && !last.td) Object.assign(o, { arc: 28, lift: 0.15, arcWin: [0, 1] });   // pase «saucer»
+    if (g.kind === 'pared') o.marks.push({ k: ks[0], fn: anillo('#86efac', 34) }, { k: ks[0], fn: grito('pared') });
+    if (g.kind === 'entrada') o.marks.push({ k: ks[0], fn: grito('entrada') });
+    if (g.kind === 'escapada') o.marks.push({ k: 0.08, fn: grito('¡escapada!', '#e879f9') });
+    if (g.kind === 'largo' && last.td) o.marks.push({ k: ks[1], fn: pt => { anillo('#ffffff', 40)(pt); grito('rebote')(pt); } });
+    if (g.kind === 'escapada' && last.td) o.marks.push({ k: ks[0], fn: grito('finta') });
+    if (g.kind === 'slap') o.marks.push({ k: g.segs.length > 1 ? ks[0] : 0.02, fn: pt => { FX.ring(svg, pt.x, pt.y, '#fde047', 50, { w: 5 }); FX.shake(svg, 5); grito('slapshot', '#fde047')(pt); } });
+    if (last.td && g.kind === 'entrada') o.marks.push({ k: ks[1], fn: pt => { anillo('#ffffff', 46)(pt); grito('one-timer')(pt); } });
+    if (last.td && (g.kind === 'muneca' || g.kind === 'pared')) o.marks.push({ k: ks[g.segs.length - 2], fn: grito('tiro de muñeca') });
+    if (g.kind === 'detenido') o.marks.push({ k: 0.98, fn: pt => { FX.ring(svg, pt.x, pt.y, '#ef4444', 44, { w: 4 }); } });
+    if (g.kind === 'icing') o.marks.push({ k: 0.3, fn: grito('despeje') });
+    const s = i('tiro'); if (s >= 0 && last.result === 'gain') o.streak = '#fde047';
+    return o;
+  }
+  function hkCoreo(svg, last, a) {
+    if (reduceMotion()) return;
+    const L = FX.layer(svg), { x1, y1, dur } = a;
+    const fig = (x, y, html) => FX.node(FX.node(L, 'g', { transform: `translate(${x.toFixed(0)} ${y.toFixed(0)})` }), 'g', {}, html);
+    const mover = (n, dx, dy, d, o = {}) => FX.play(n, [{ transform: 'translate(0px,0px) scale(1)' }, ...(o.mid || []), { transform: `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) scale(${o.sc || 1})` }], { duration: d, delay: o.delay || 0, easing: o.e || 'ease-in-out' });
+    const g = hkGeom(last); if (!g) return;
+    const kk = svg.querySelector('#kkeeper .kk');
+    const portero = (dx, rot, t, keep) => {
+      if (!kk || !kk.animate) return;
+      kk.style.transformBox = 'fill-box'; kk.style.transformOrigin = 'center';
+      kk.animate([{ transform: 'translate(0px,0px) rotate(0deg)' }, { transform: 'translate(0px,0px) rotate(0deg)', offset: 0.55 }, { transform: `translate(${dx}px, 4px) rotate(${rot}deg)` }], { duration: t, easing: 'ease-in', fill: keep ? 'forwards' : 'none' });
+      hold(t + 200);
+    };
+    const silbato = (x, y, t, d = 250) => FX.float(svg, cam ? cam.x + cam.w / 2 : x, y, t, '#fde047', 24, { delay: d, dur: 1700, rise: 24 });
+    if (g.kind === 'detenido') {
+      if (g.cerca) { portero(g.x2 >= 300 ? 12 : -12, 0, dur * 0.9, false); setTimeout(() => silbato(300, Y(100) - 70, '🟢 ¡ATAJADA! · silbatazo', 0), dur * 0.9); }
+      else {
+        const d = fig(g.x2 + (g.x2 >= 300 ? 70 : -70), g.y2 + 10, hkRival(44)); mover(d, g.x2 >= 300 ? -64 : 64, -10, dur * 0.9, { e: 'ease-in' });
+        setTimeout(() => silbato(g.x2, g.y2 - 40, '🛑 tiro bloqueado · faceoff', 0), dur * 0.9);
+      }
+      return;
+    }
+    if (g.kind === 'icing') {
+      // el juez de línea levanta el brazo: icing y faceoff de regreso en tu zona
+      const j = fig(g.x2 >= 300 ? FW - 40 : 40, Y(100) + 20, `<circle r="9" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/><rect x="-7" y="-4" width="14" height="10" fill="#0f172a" opacity="0.8"/><line class="kbrazo" x1="0" y1="0" x2="0" y2="-28" stroke="#f8fafc" stroke-width="5" stroke-linecap="round"/>`);
+      mover(j, 0, 0, dur + 900);
+      setTimeout(() => silbato(300, Y(100) - 30, '🙅 ICING · faceoff en tu zona', 0), dur * 0.8);
+      return;
+    }
+    const sd = g.x2 >= x1 ? 1 : -1;
+    if (g.kind === 'pared') {
+      const w = fig(g.wall[0], g.wall[1], hkIsac(19)); mover(w, 0, 0, dur);
+      const r = fig(x1 + sd * 18, y1 + 10, hkIsac(97)); mover(r, (g.shot ? g.shot[0] : g.x2) - x1 - sd * 18, (g.shot ? g.shot[1] : g.y2) - y1 - 10, dur * 0.9);
+    } else if (g.kind === 'muneca') {
+      const tx = g.shot ? g.shot[0] : g.x2, ty = g.shot ? g.shot[1] : g.y2;
+      const m = fig(tx + sd * 30, ty + 26, hkIsac(88)); mover(m, -sd * 26, -22, dur * 0.8);
+    } else if (g.kind === 'largo') {
+      const tx = g.shot ? g.shot[0] : g.x2, ty = g.shot ? g.shot[1] : g.y2;
+      const m = fig(tx - sd * 60, ty - 160, hkIsac(88)); mover(m, sd * 60, 160, dur * (g.shot ? 0.4 : 0.95));
+      [-1, 1].forEach((k, i) => { const d = fig(tx + k * 70, ty - 60, hkRival(i ? 2 : 44)); mover(d, -k * 30, 40, dur * 0.6, { e: 'ease-in' }); });
+      if (g.reb) { const r = fig(g.reb[0] - sd * 40, g.reb[1] - 70, hkIsac(19)); mover(r, sd * 40, 70, dur * 0.85); }
+    } else if (g.kind === 'entrada') {
+      const w = fig(x1, y1, hkIsac(97)); mover(w, g.wing[0] - x1, g.wing[1] - y1, dur * 0.45);
+      const tx = g.slot ? g.slot[0] : g.x2, ty = g.slot ? g.slot[1] : g.y2;
+      const s = fig(tx - (g.wing[0] < 300 ? -1 : 1) * 90, ty - 100, hkIsac(88)); mover(s, (g.wing[0] < 300 ? -1 : 1) * 90, 100, dur * (g.slot ? 0.75 : 0.95));
+      const d = fig(tx + (g.wing[0] < 300 ? 1 : -1) * 60, ty - 30, hkRival(13)); mover(d, (g.wing[0] < 300 ? -1 : 1) * 25, 25, dur * 0.85, { e: 'ease-in' });
+    } else if (g.kind === 'escapada') {
+      // los defensas rivales se quedan atrás
+      [200, 400].forEach((x, i) => { const d = fig(x, y1 + 90, hkRival(i ? 71 : 91)); mover(d, (300 - x) * 0.3, 120, dur * 0.9, { e: 'ease-in' }); });
+    } else if (g.kind === 'slap') {
+      FX.float(svg, x1, y1 - 34, 'desde la línea azul', '#fde047', 22, { dur: 1000, rise: 20 });
+      const d = fig(g.x2 + 50, Y(100) - 120, hkRival(2)); mover(d, -30, 30, dur * 0.6, { e: 'ease-in' });
+    }
+    if (last.td) {
+      const dir = g.x2 >= 300 ? -1 : 1;    // el portero se tira al lado contrario (la finta / el rebote lo dejan fuera)
+      portero(dir * 36, dir * 70, dur * 0.8 + 260, true);
+    }
+  }
+
   const yardaNFL = y => (y < 50 ? `P${y}` : y === 50 ? '50' : `R${100 - y}`);   // yarda propia 1-49 = P, rival = R
   const SKINS = {};
   SKINS.nfl = fieldSkin({
@@ -992,7 +1223,22 @@
     types: T(['Paso firme', 'Zancada', 'Sprint', 'Salto largo', 'Vuelo ISAC'], ['🚶', '🏃', '⚡', '🦘', '🚀']),
     fail: { inc: { name: 'Tropiezo', emoji: '✕', text: 'Se acabaron los intentos: no avanzas.' }, sack: { name: 'Salida en falso', emoji: '🛑', text: 'Se acabó el reloj: retrocedes 5 metros.' } },
     intro: s => `Corres en la pista del Estadio ISAC desde el metro ${s.start}; la meta está a 100. Entre más nicho tu respuesta, más avanzas. Cruzar la meta = <strong>+${s.bonus}<\/strong> y vuelves a salir.`,
-    background: bgMulti, ball: ballMulti
+    background: bgMulti, ball: ballMulti, squad: multiSquad, squadRun: 8 * YU
+  });
+  SKINS.nhl = fieldSkin({
+    id: 'nhl', nombre: 'Hockey NHL', strikeLabel: 'FALLAS', sticker: 'hockey', start: 10, yd: { 1: 3, 2: 8, 3: 15, 4: 25, 5: 50 }, sackYd: 5, bonus: 70,
+    unit: 'm', unitOne: 'metro', ballNoun: 'Disco', goalWord: 'el gol', goalName: '¡GOL!', goalShort: 'goles', goalShort1: 'gol', goalShortN: 'goles', goalShortUpper: 'GOL',
+    hudLabel: 'DISCO EN', ballLabel: y => `${y} m`,
+    winTitle: '¡Ataque completado', lossTitle: 'Perdiste el disco',
+    subtitle: 'Responde lo más nicho posible: entre más rara tu respuesta, más cerca de la red rival llegas.',
+    types: T(['Pase de stick a stick', 'Pared', 'Pase largo', 'Entrada a la zona', 'Escapada'], ['🏒', '🔁', '🎯', '⛸️', '💨']),
+    fail: { inc: { name: 'Tiro detenido', emoji: '🧤', text: 'Se acabaron los intentos: silbatazo y faceoff, no avanzas.' }, sack: { name: 'Icing', emoji: '🙅', text: 'Se acabó el reloj: icing, faceoff en tu zona (−5).' } },
+    intro: s => `Sales con el disco desde tu zona y la red rival está al fondo de la pista. Cada respuesta es una jugada: pase de stick a stick, pared, pase largo, entrada a la zona o escapada; entre más nicho, más avanzas. Gol = <strong>+${s.bonus}<\/strong> (tiro de muñeca, rebote, one-timer, finta o slapshot) y faceoff otra vez en tu zona. Si se acaban los intentos, el portero lo detiene; si se acaba el reloj, icing.`,
+    path: p => { const g = hkGeom(p); return g && g.d; },
+    endPt: p => { const g = hkGeom(p); return g && g.x2 != null ? [g.x2, g.y2] : null; },
+    durFor: (p, d) => (p.result === 'sack' ? 1900 : p.result === 'inc' ? 1500 : p.tier === 4 ? d * 1.35 : p.td ? d * 1.3 : d),
+    coreo: hkCoreo, ballOpts: hkBallOpts, squad: hkSquad,
+    net: { w: 64, d: 24 }, background: bgHockey, ball: ballPuck, mate: () => hkIsac(97), rival: () => hkRival(44)
   });
   // partidas guardadas antes de las skins: NFL desde la 25 y el bono del TD se suma aparte (st.tds × 70)
   SKINS.legacy = fieldSkin({ ...SKINS.nfl, ballLabel: yardaNFL, id: 'legacy', start: 25, bonus: 0,
@@ -1442,7 +1688,7 @@
   };
 
   // sport del puzzle (sticker de la cola) -> skin
-  const BY_SPORT = { americano1: 'nfl', americano2: 'nfl', beis: 'mlb', basket: 'nba', fut1: 'fut', fut2: 'fut', f1: 'f1' };
+  const BY_SPORT = { americano1: 'nfl', americano2: 'nfl', beis: 'mlb', basket: 'nba', fut1: 'fut', fut2: 'fut', f1: 'f1', hockey: 'nhl' };
   window.KRILLION_SKINS = SKINS;
   window.krillionSkinFor = sport => BY_SPORT[sport] || 'multi';
   window.krillionResetCamera = () => { cam = null; };
@@ -2281,7 +2527,7 @@
   if (DEV) {
     try {
       const SK_DE = { nfl: 'nfl', americano1: 'nfl', americano2: 'nfl', fut: 'fut', fut1: 'fut', fut2: 'fut', futbol: 'fut', soccer: 'fut',
-        nba: 'nba', basket: 'nba', mlb: 'mlb', beis: 'mlb', f1: 'f1', multi: 'multi', isacbot: 'multi' };
+        nba: 'nba', basket: 'nba', mlb: 'mlb', beis: 'mlb', f1: 'f1', multi: 'multi', isacbot: 'multi', hockey: 'nhl', nhl: 'nhl' };
       EMBEDDED_INDEX.splice(0, EMBEDDED_INDEX.length, ...DEV.idx);
       Object.assign(EMBEDDED_PUZZLES, DEV.puz);
       const c = SK_DE[DEV.cancha];
