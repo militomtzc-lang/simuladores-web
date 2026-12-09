@@ -386,8 +386,11 @@
     let lastStreak = 0;
     const marks = opts.marks ? opts.marks.slice().sort((a, b) => a.k - b.k) : null;
     const place = (k, now) => {
-      const p = path.getPointAtLength(len * k), q = path.getPointAtLength(Math.min(len, len * k + 2));
-      const ang = Math.atan2(q.y - p.y, q.x - p.x), w = opts.arcWin;
+      // la dirección se mide hacia adelante; en el último tramo, hacia atrás (antes, al llegar, el ángulo caía a 0 y el auto
+      // de F1 se volteaba a la derecha un instante)
+      const p = path.getPointAtLength(len * k), la = Math.max(0, Math.min(len * k, len - 2));
+      const pa = path.getPointAtLength(la), q = path.getPointAtLength(Math.min(len, la + 2));
+      const ang = Math.atan2(q.y - pa.y, q.x - pa.x), w = opts.arcWin;
       const kw = w ? (k <= w[0] || k >= w[1] ? 0 : (k - w[0]) / (w[1] - w[0])) : k;
       const h = opts.arc ? opts.arc * Math.sin(Math.PI * kw) : 0;
       const sc = 1 + (opts.lift || 0) * Math.sin(Math.PI * kw);
@@ -482,11 +485,15 @@
   // CÁMARA (v2026-12-05): zoom cerrado (~25 yardas a lo alto) que sigue al balón también de lado a lado, para que cada
   // jugada mueva mucho la pantalla. La vista {x, y, w, h} siempre tiene la proporción real del dibujo en pantalla (ASP),
   // así no quedan bandas vacías. El balón va al 30 % de arriba: abajo queda el campo hacia donde avanza el drive.
-  const ZOOM_H = 300, MIN_W = 300;
+  // ZOOM (2026-12-08b): en celular (dibujo de menos de 520 px de ancho) la cámara va mucho más cerca, así cada acierto
+  // recorre varias pantallas; en compu se queda como estaba.
+  let ZOOM_H = 300, MIN_W = 300, CEL = false;
   let ASP = FW / VH;
   function fitView(svg) {
     const r = svg.getBoundingClientRect();
     if (r.width > 40 && r.height > 40) ASP = r.width / r.height;
+    CEL = r.width > 40 && r.width < 520;
+    ZOOM_H = CEL ? 210 : 300; MIN_W = CEL ? 170 : 300;
   }
   function setView(svg, c) {
     svg.setAttribute('viewBox', `${c.x.toFixed(1)} ${c.y.toFixed(1)} ${c.w.toFixed(1)} ${c.h.toFixed(1)}`);
@@ -495,12 +502,12 @@
     if (hud) { const w = svg.getBoundingClientRect().width || 600; hud.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) scale(${(c.w / w).toFixed(4)})`); }
   }
   // encuadre con el punto (cx, cy) a la altura `at` de la vista (0 = arriba) y `h` unidades visibles a lo alto
-  function frame(cx, cy, h, at) {
+  function frame(cx, cy, h, at, H = FH) {
     let w = h * ASP;
     if (w > FW) { w = FW; h = FW / ASP; }                    // pantalla muy ancha: todo el ancho y menos yardas
     if (w < MIN_W) { w = Math.min(FW, MIN_W); h = w / ASP; }  // pantalla muy angosta: al menos media cancha de ancho
     const x = w >= FW ? 0 : Math.max(0, Math.min(FW - w, cx - w / 2));
-    const y = Math.max(0, Math.min(FH - h, cy - h * at));
+    const y = Math.max(0, Math.min(H - h, cy - h * at));
     return { x, y, w, h };
   }
   function camFor(yPix, xPix = 300) { return frame(xPix, yPix, ZOOM_H, 0.3); }
@@ -550,6 +557,10 @@
     const { plays, done, lastDrawn, onPlay } = ctx;
     fitView(svg);
     let s = sk.background();
+    const last = plays[plays.length - 1];
+    const isNew = last && plays.length - 1 > lastDrawn;
+    // equipos siempre en la cancha (fútbol): ISAC en verde, rival en azul, acomodados alrededor del balón
+    if (sk.squad) s += `<g id="ksquad" pointer-events="none">${isNew ? sk.squad(last.from, last.x1 ?? 300) : sk.squad(st.yard, st.bx ?? 300)}<\/g>`;
     plays.forEach((p, i) => {
       const d = (sk.path && sk.path(p)) || fieldPath(p), col = p.result === 'gain' ? sk.types[p.tier].color : p.result === 'inc' ? '#fecaca' : '#ef4444';
       const y2 = p.result === 'inc' ? Math.min(Y(100) - 10, Y(p.from) + 150) : p.td ? (p.gy ?? GOAL_Y) : Y(p.to);
@@ -572,8 +583,6 @@
       });
     }
     // el balón (se anima en la última jugada nueva)
-    const last = plays[plays.length - 1];
-    const isNew = last && plays.length - 1 > lastDrawn;
     const bx0 = done || !last ? (st.bx ?? 300) : (last.x2 ?? 300), by0 = done || !last ? Y(st.yard) : (last.td ? (last.gy ?? GOAL_Y) : Y(last.to));
     if (!done || isNew) s += `<g id="kball" transform="translate(${isNew ? (last.x1 ?? 300) : (st.bx ?? 300)} ${isNew ? Y(last.from) : Y(st.yard)})">${sk.ball()}<\/g>`;
     svg.innerHTML = s;
@@ -602,13 +611,19 @@
     // llegada); el balón vuela con la cámara quieta, así se ve todo el dibujo del pase. Al caer, la cámara vuelve a acercarse.
     // el encuadre abarca todo el dibujo de la jugada (en fútbol el centro pasa por la banda aunque salga y llegue al centro)
     const kp = sk.path && svg.querySelector(`#kp${plays.length - 1}`), bb = kp && kp.getBBox ? kp.getBBox() : null;
-    const fr = bb && bb.width + bb.height > 0 ? playFrame(bb.x, bb.y, bb.x + bb.width, bb.y + bb.height) : playFrame(x1, y1, x2, y2), c0 = cam || fr;
+    // NFL y pista (2026-12-08b): en un acierto la cámara corre junto con el balón (se siente cuánto avanzas); fútbol
+    // conserva el encuadre de la jugada completa porque su coreografía (pared, centro, contragolpe) necesita verse entera
+    const seguir = !sk.coreo && gain && !reduceMotion(), HS = ZOOM_H * 1.3;
+    const fr = seguir ? frame(x1, y1, HS, 0.3) : bb && bb.width + bb.height > 0 ? playFrame(bb.x, bb.y, bb.x + bb.width, bb.y + bb.height) : playFrame(x1, y1, x2, y2), c0 = cam || fr;
     const tFr = reduceMotion() ? 0 : Math.round(Math.max(350, Math.min(1000, 320 + Math.hypot(fr.y - c0.y, fr.h - c0.h) * 0.9)));
     camTo(svg, fr, tFr || undefined);
     hold(tFr + dur + 200);
     const yN = last.result === 'inc' ? y1 : Y(last.to), xN = last.result === 'gain' ? snapX(x2) : x1;
     const go = () => {
     // compañero (y en jugadas grandes un defensa que no alcanza): solo decoran. Fútbol trae su propia coreografía (sk.coreo)
+    // los equipos fijos se apartan mientras corre la jugada (la coreografía trae sus propios jugadores) y vuelven al final
+    const sq = svg.querySelector('#ksquad');
+    if (sq && sq.animate && !reduceMotion()) sq.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
     if (sk.coreo) sk.coreo(svg, last, { x1, y1, x2, y2, dur });
     else if (pass && !reduceMotion() && sk.mate) {
       const L = FX.layer(svg);
@@ -630,6 +645,7 @@
       aim: sk.id === 'nfl' || sk.id === 'legacy', spin: sk.id === 'nfl' || sk.id === 'legacy' ? 0 : 900,
       trail: gain, streak: gain && tier >= 4 ? col : null,
       ...(sk.ballOpts ? sk.ballOpts(svg, last) : {}),
+      ...(seguir ? { follow: pt => { if (camRaf) { cancelAnimationFrame(camRaf); camRaf = 0; } cam = frame(pt.x, pt.y, HS, 0.32); setView(svg, cam); } } : {}),
       done: () => {
         if (gain) {
           FX.ring(svg, x2, y2, col, 40 + tier * 14);
@@ -637,6 +653,8 @@
           FX.float(svg, x2, y2 - 24, `+${last.yards} ${sk.unit}`, col, 28 + tier * 4);
           if (tier >= 4) { FX.shake(svg, tier === 5 ? 10 : 5); FX.ring(svg, x2, y2, '#ffffff', 90 + tier * 10, { delay: 120, w: 3 }); }
           if (tier === 5) FX.flash(svg, col, 0.35);
+          // de regreso al zoom cercano en el nuevo lugar del balón, para la siguiente pregunta (2026-12-08b)
+          if (!done && !last.td) { hold(1600); setTimeout(() => camTo(svg, camFor(yN, xN), 700), 900); }
         } else if (last.result === 'inc') {
           FX.burst(svg, x2, y2, ['#fecaca', '#94a3b8'], 8, 30);
           FX.float(svg, x2, y2 - 20, '✕ ' + sk.fail.inc.name, '#fecaca', 26);
@@ -661,6 +679,12 @@
           if (!reduceMotion()) { hold(1700); camTo(svg, sk.net ? frame(300, Y(100) + sk.net.d * 0.5, ZOOM_H * 0.62, 0.5) : frame(300, GOAL_Y - 40, ZOOM_H * 0.72, 0.5), 700); }
         }
         if (done) setTimeout(() => camTo(svg, overview(sk, plays), 1300), last.td ? 1700 : 350);
+        if (sq && sk.squad) {
+          // los equipos se acomodan en la nueva posición del balón (con gol, otra vez desde tu área)
+          sq.innerHTML = sk.squad(last.td ? sk.start : last.result === 'inc' ? last.from : last.to, last.td ? 300 : xN);
+          if (sq.getAnimations) sq.getAnimations().forEach(a => a.cancel());
+          if (sq.animate && !reduceMotion()) sq.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: last.td ? 2200 : 900, fill: 'forwards' });
+        }
       }
     });
     };
@@ -759,7 +783,29 @@
   // (T3), cabezazo tras el centro (T4), volea al final del contragolpe (T5) y, si un toque, pared, filtrado o centro llega
   // a gol desde FUERA del área, tiro libre por encima de la barrera. Fallas: pase interceptado y fuera de lugar (bandera).
   // =====================================================================================================
-  const AREA_M = 100 - 200 / YU;                  // borde del área grande (≈ 83 m): el área mide 200 unidades
+  const AREA_M = 100 - 200 / YU;
+  // los dos equipos (2026-12-08b): ISAC verde con número amarillo y franja amarilla; rival azul con número blanco
+  const futIsac = n => `<ellipse rx="17" ry="11" fill="#fde047" opacity="0.9"/>` + player('#00593f', '#fde047', n);
+  const futRival = n => player('#2563eb', '#ffffff', n);
+  // formación alrededor del balón (bx, metro m): ISAC ataca hacia abajo (la portería rival) y el rival defiende entre el
+  // balón y su portería. Solo decora: no depende de las respuestas.
+  function futSquad(m, bx) {
+    const yb = Y(m), lim = Y(100) - 46, cy = y => Math.max(Y(0) + 20, Math.min(lim, y)), cx = x => Math.max(36, Math.min(FW - 36, x));
+    const fig = (x, y, html) => `<g transform="translate(${cx(x).toFixed(0)} ${cy(y).toFixed(0)})">${html}<\/g>`;
+    const s = bx >= 300 ? -1 : 1;
+    let o = '';
+    // ISAC: el que trae el balón, dos por las bandas, un 9 adelante y dos atrás
+    o += fig(bx - s * 4, yb - 20, futIsac(10));
+    // (las marcas T1-T5 van a la derecha del balón: ahí no se para nadie)
+    o += fig(bx - 170, yb + 70, futIsac(7)) + fig(bx + 170, yb + 70, futIsac(11)) + fig(bx - 55, yb + 190, futIsac(9));
+    o += fig(bx - 120, yb - 120, futIsac(6)) + fig(bx + 110, yb - 130, futIsac(4));
+    // rival: uno presiona, línea de cuatro más atrás (se pega a su área cuando el balón se acerca)
+    const ld = Math.min(yb + 230, lim - 10);
+    o += fig(bx - 95, yb + 60, futRival(8));
+    o += [-195, -70, 60, 185].map((dx, i) => fig(300 + dx + (bx - 300) * 0.3, ld - (i === 1 || i === 2 ? 0 : 12), futRival([3, 4, 5, 2][i]))).join('');
+    o += fig(bx - s * 120, yb + 140, futRival(6));
+    return o;
+  }                  // borde del área grande (≈ 83 m): el área mide 200 unidades
   function futGeom(p) {
     if (!p || p.result !== 'gain') return null;
     const x1 = p.x1 ?? 300, y1 = Y(p.from), x2 = p.x2 ?? x1, y2 = p.td ? (p.gy ?? GOAL_Y) : Y(p.to), sd = x2 >= x1 ? 1 : -1;
@@ -839,7 +885,7 @@
     const L = FX.layer(svg), { x1, y1, x2, y2, dur } = a;
     const fig = (x, y, html) => FX.node(FX.node(L, 'g', { transform: `translate(${x.toFixed(0)} ${y.toFixed(0)})` }), 'g', {}, html);
     const mover = (n, dx, dy, d, o = {}) => FX.play(n, [{ transform: 'translate(0px,0px) scale(1)' }, ...(o.mid || []), { transform: `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) scale(${o.sc || 1})` }], { duration: d, delay: o.delay || 0, easing: o.e || 'ease-in-out' });
-    const yo = () => player('#00593f', '#fde047', 10), otro = n => player('#00593f', '#fde047', n), rival = n => player('#1e3a8a', '#ffffff', n);
+    const yo = () => futIsac(10), otro = n => futIsac(n), rival = n => futRival(n);
     if (last.result === 'sack') {
       // fuera de lugar: el juez de línea levanta la bandera en la banda
       const xs = x1 >= 300 ? FW - 14 : 14, j = fig(xs, y1, `<circle r="7" fill="#111827" stroke="#fde047" stroke-width="2"/><g class="kflag"><line x1="0" y1="0" x2="0" y2="-30" stroke="#e5e7eb" stroke-width="3"/><rect x="0" y="-30" width="16" height="11" fill="#fde047" stroke="#b91c1c" stroke-width="2"/><\/g>`);
@@ -922,8 +968,8 @@
     fail: { inc: { name: 'Pase interceptado', emoji: '✕', text: 'Se acabaron los intentos: no avanzas.' }, sack: { name: 'Fuera de lugar', emoji: '🚩', text: 'Se acabó el reloj: retrocedes 5 metros.' } },
     intro: s => `Sales desde tu área (metro ${s.start}) y la portería rival está a 100 m. Cada respuesta es una jugada: toque corto, pared, pase filtrado, centro o contragolpe; entre más nicho, más profundo. Gol = <strong>+${s.bonus}<\/strong> (definición, remate, cabezazo, volea o tiro libre) y vuelves a salir desde tu área.`,
     path: p => { const g = futGeom(p); return g && g.d; }, durFor: (p, d) => (p.result !== 'gain' ? d : p.tier === 4 ? d * 1.4 : p.td ? d * 1.2 : d),
-    coreo: futCoreo, ballOpts: futBallOpts,
-    net: { w: 120, d: 44 }, background: bgFut, ball: ballFut, mate: () => player('#00593f', '#fde047', 10), rival: () => player('#1e3a8a', '#ffffff', 4)
+    coreo: futCoreo, ballOpts: futBallOpts, squad: futSquad,
+    net: { w: 120, d: 44 }, background: bgFut, ball: ballFut, mate: () => futIsac(10), rival: () => futRival(4)
   });
   SKINS.multi = fieldSkin({
     id: 'multi', nombre: 'Multideporte', strikeLabel: 'FALLAS', sticker: 'isacbot', start: 10, yd: { 1: 3, 2: 8, 3: 15, 4: 25, 5: 50 }, sackYd: 5, bonus: 70,
@@ -1182,8 +1228,10 @@
   // T5 ráfaga de rebases. A la izquierda, la torre de posiciones como en la tele (P1-P3 y tus vecinos).
   // =====================================================================================================
   const F1_GAIN = { 1: 1, 2: 2, 3: 4, 4: 6, 5: 9 };
-  const F1_TOP = 200, F1_GAP = 62, F1_VIEW = 430;              // P1 arriba; 62 unidades entre autos; ~7 autos a la vista
-  const f1cx = y => 300 + 58 * Math.sin(y / 210);               // centro de la pista (curvas suaves)
+  // 2026-12-08b: el doble de espacio entre autos (cada rebase recorre mucha pista) y cámara más cerca en celular
+  const F1_TOP = 200, F1_GAP = 130, F1H = F1_TOP + 19 * F1_GAP + 260;   // P1 arriba; 130 unidades entre autos
+  const f1View = () => (CEL ? 330 : 470);
+  const f1cx = y => 300 + 58 * Math.sin(y / 300);               // centro de la pista (curvas suaves)
   const slot = pos => { const y = F1_TOP + (pos - 1) * F1_GAP; return { x: f1cx(y) + (pos % 2 ? -44 : 44), y }; };
   const F1_COL = ['#ef4444', '#3b82f6', '#f97316', '#a855f7', '#14b8a6', '#eab308', '#ec4899', '#94a3b8', '#0ea5e9', '#f43f5e'];
   // monoplaza visto desde arriba, con la nariz hacia arriba (-y)
@@ -1195,10 +1243,12 @@
     (label ? TXT(0, 16, label, { size: 7, fill: '#ffffff' }) : '');
   function bgF1() {
     const pts = [];
-    for (let y = -40; y <= FH + 40; y += 24) pts.push([f1cx(y), y]);
+    for (let y = -40; y <= F1H + 40; y += 24) pts.push([f1cx(y), y]);
     const edge = dx => pts.map(([x, y], i) => `${i ? 'L' : 'M'} ${(x + dx).toFixed(1)} ${y}`).join(' ');
-    let s = `<rect x="-200" y="-200" width="${FW + 400}" height="${FH + 400}" fill="#166534"/>`;
-    for (let i = 0; i < 30; i++) s += `<rect x="-200" y="${i * 60}" width="${FW + 400}" height="30" fill="#15803d" opacity="0.35"/>`;
+    let s = `<rect x="-200" y="-200" width="${FW + 400}" height="${F1H + 400}" fill="#166534"/>`;
+    for (let i = 0; i * 60 < F1H; i++) s += `<rect x="-200" y="${i * 60}" width="${FW + 400}" height="30" fill="#15803d" opacity="0.35"/>`;
+    // carteles de metros a la meta a un lado de la pista: se ven pasar y dan idea de cuánto avanzas
+    for (let y = F1_TOP + 65; y < F1H; y += 2 * F1_GAP) s += `<rect x="${(f1cx(y) - 176).toFixed(1)}" y="${y - 10}" width="34" height="20" rx="3" fill="#ffffff" fill-opacity="0.9"/>` + TXT((f1cx(y) - 159).toFixed(1), y + 4, Math.round((y - F1_TOP + 70) / 2) + 'm', { size: 9, fill: '#0f172a' });
     // carril de pits a la derecha (el undercut pasa por aquí)
     s += `<path d="${edge(178)}" fill="none" stroke="#475569" stroke-width="40"/><path d="${edge(155)}" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-dasharray="18 10"/>`;
     s += TXT(f1cx(F1_TOP + 9 * F1_GAP) + 178, F1_TOP + 9 * F1_GAP, 'PITS', { size: 14, op: 0.8, extra: ` transform="rotate(-90 ${(f1cx(F1_TOP + 9 * F1_GAP) + 178).toFixed(0)} ${F1_TOP + 9 * F1_GAP})"` });
@@ -1262,7 +1312,8 @@
     const xo = other(a.x, ym);
     return `M ${a.x} ${a.y} C ${a.x} ${a.y - 35} ${xo.toFixed(1)} ${(a.y - 45).toFixed(1)} ${xo.toFixed(1)} ${ym.toFixed(1)} S ${b.x} ${b.y + 35} ${b.x} ${b.y}`;
   }
-  function f1Frame(y) { return frame(f1cx(y), y, F1_VIEW, 0.42); }
+  // la cámara se centra entre la pista y tu auto (así el undercut por pits también se ve)
+  function f1Frame(y, x) { return frame(x == null ? f1cx(y) : (f1cx(y) + x) / 2, y, f1View(), 0.42, F1H); }
   SKINS.f1 = {
     id: 'f1', kind: 'grid', scroll: false, aspect: '600 / 760', strikeLabel: 'FALLAS', nombre: 'Fórmula 1', sticker: 'f1', hudLabel: 'POSICIÓN',
     subtitle: 'Responde lo más nicho posible: entre más rara tu respuesta, más autos rebasas.',
@@ -1330,7 +1381,7 @@
       if (camRaf) { cancelAnimationFrame(camRaf); camRaf = 0; }
       cam = f1Frame(a.y); setView(svg, cam);
       const ok = lp.result === 'gain', tier = ok ? lp.tier : 0, col = ok ? COLORS[tier] : '#fecaca';
-      const dur = lp.result === 'inc' ? 1300 : 1100 + Math.abs(lp.from - lp.to) * 190 + (tier === 3 ? 900 : 0);
+      const dur = lp.result === 'inc' ? 1300 : 1200 + Math.abs(lp.from - lp.to) * 260 + (tier === 3 ? 900 : 0);
       svg.querySelectorAll('.kcar-move').forEach(g => {
         if (!g.animate || reduceMotion()) return;
         g.animate([{ transform: 'translate(0px,0px)' }, { transform: `translate(${g.dataset.dx}px, ${g.dataset.dy}px)` }], { duration: dur * 0.85, delay: dur * 0.12, fill: 'forwards', easing: 'ease-in-out' });
@@ -1347,9 +1398,17 @@
       hold(dur + 300);
       animateBall(svg, 'kcar-path', 'kcar', {
         dur, aim: true, spin: lp.result === 'sack' ? 720 : 0, streak: ok && tier >= 2 ? col : null, marks,
-        follow: pt => { cam = f1Frame(pt.y); setView(svg, cam); },
+        follow: pt => { cam = f1Frame(pt.y, pt.x); setView(svg, cam); },
         done: () => {
           const tw = svg.querySelector('#khud-tower'); if (tw) tw.innerHTML = f1Tower(me, vuelta);
+          // al llegar el auto se endereza suave (la zigzag y el amago terminan en diagonal)
+          const car = svg.querySelector('#kcar'), m0 = car && /rotate\((-?[\d.]+)\)/.exec(car.getAttribute('transform') || '');
+          if (m0 && !reduceMotion()) {
+            let r0 = (+m0[1]) % 360; if (r0 > 180) r0 -= 360; if (r0 < -180) r0 += 360;
+            const t0 = performance.now(), base = `translate(${b.x.toFixed(1)} ${b.y})`;
+            const paso = now => { const k = Math.min(1, (now - t0) / 320); car.setAttribute('transform', `${base} rotate(${(r0 * (1 - k) * (1 - k)).toFixed(1)})`); if (k < 1) requestAnimationFrame(paso); };
+            requestAnimationFrame(paso);
+          } else if (car) car.setAttribute('transform', `translate(${b.x.toFixed(1)} ${b.y})`);
           if (ok) {
             FX.burst(svg, b.x, b.y, [col, '#ffffff'], 8 + tier * 3, 30 + tier * 10);
             FX.float(svg, b.x, b.y - 30, `P${lp.to}`, col, 30 + tier * 3);
@@ -1358,7 +1417,7 @@
               FX.confetti(svg, f1cx(b.y), b.y - 120, 300, lp.to === 1 ? 70 : 40);
               FX.float(svg, f1cx(b.y), b.y - 90, this.eventText(lp), '#fde047', 52, { delay: 150, dur: 2000 });
               FX.flash(svg, '#fde047', 0.3);
-              if (lp.to === 1) { hold(1400); camTo(svg, frame(f1cx(F1_TOP - 70), F1_TOP - 40, F1_VIEW, 0.5), 900); }
+              if (lp.to === 1) { hold(1400); camTo(svg, frame(f1cx(F1_TOP - 70), F1_TOP - 40, f1View(), 0.5, F1H), 900); }
             }
           } else if (lp.result === 'sack') {
             FX.burst(svg, b.x, b.y, ['#94a3b8', '#e2e8f0'], 14, 50, { dur: 1100 });
