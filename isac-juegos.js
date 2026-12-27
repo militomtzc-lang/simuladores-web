@@ -35,7 +35,10 @@
       url: "higher-lower/", estado: "activo" },   // activo desde v2026-12-04a (carpeta publicada por juegos-weekly)
     { id: "score-guesser", nombre: "Score Guesser", emoji: "🎯",
       desc: "Adivina el marcador de 3 partidos históricos con 3 intentos y pistas.",
-      url: "score-guesser/", estado: "activo" }
+      url: "score-guesser/", estado: "activo" },
+    { id: "messi", nombre: "Sistema solar de Messi", emoji: "🪐",
+      desc: "Lleva el balón de compañero en compañero hasta la estrella del día, en 2 minutos.",
+      url: "messi/juego.html", estado: "activo", seccion: "fut" }   // siempre fútbol; sus datos viven en Supabase (JuegosISAC/messi_servidor)
   ];
   const SECCIONES = [
     { id: "mlb", nombre: "MLB", emoji: "⚾", sub: "Béisbol de Grandes Ligas" },
@@ -60,6 +63,7 @@
     if (id === 'franchise-guesser') return CAL_FRANCHISE[i];
     if (id === 'higher-lower') return CAL_HL[i];
     if (id === 'score-guesser') return CAL_SG[i];
+    if (id === 'messi') return 'fut';
     const j = ['grid','krillion','connections','missing-xi'].indexOf(id);
     if (j >= 0) return CAL_CICLO[i][j];
     return 'multi';

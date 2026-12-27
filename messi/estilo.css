@@ -1,0 +1,389 @@
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("fuentes/PixelifySans%5Bwght%5D.ttf") format("truetype");
+  font-weight: 400 700;
+}
+
+:root {
+  color-scheme: dark;
+  --noche: #08100e;
+  --placa: #101d19;
+  --acento: #7fb5a3;
+  --apoyo: #33584c;
+  --texto: #eaf3ef;
+  --suave: #a9c0b8;
+  --alerta: #f08a6b;
+  --sol: #f4c95d; /* solo para el centro */
+  --pixel: "Pixelify Sans", ui-monospace, monospace;
+  --borde: 4px;
+  --margen: 32px;
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+body {
+  background-color: var(--noche);
+  /* Estrellas de 2 y 4 px en mosaicos de distinto tamaño, para que no se note la repetición. */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='380' height='380' shape-rendering='crispEdges'%3E%3Cpath fill='%235d7f74' d='M144 308h2v2h-2z'/%3E%3Cpath fill='%235d7f74' d='M290 82h2v2h-2z'/%3E%3Cpath fill='%234a6b60' d='M354 252h2v2h-2z'/%3E%3Cpath fill='%2333584c' d='M344 372h2v2h-2z'/%3E%3Cpath fill='%234a6b60' d='M36 178h2v2h-2z'/%3E%3Cpath fill='%235d7f74' d='M28 116h2v2h-2z'/%3E%3Cpath fill='%234a6b60' d='M66 360h2v2h-2z'/%3E%3Cpath fill='%235d7f74' d='M378 370h2v2h-2z'/%3E%3Cpath fill='%235d7f74' d='M376 298h2v2h-2z'/%3E%3Cpath fill='%234a6b60' d='M54 12h2v2h-2z'/%3E%3Cpath fill='%2333584c' d='M66 168h2v2h-2z'/%3E%3Cpath fill='%234a6b60' d='M378 96h2v2h-2z'/%3E%3Cpath fill='%234a6b60' d='M30 304h2v2h-2z'/%3E%3Cpath fill='%2333584c' d='M80 350h2v2h-2z'/%3E%3Cpath fill='%2333584c' d='M196 366h2v2h-2z'/%3E%3Cpath fill='%235d7f74' d='M228 122h2v2h-2z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='620' height='620' shape-rendering='crispEdges'%3E%3Cpath fill='%232a463d' d='M358 138h4v4h-4z'/%3E%3Cpath fill='%2333584c' d='M64 40h4v4h-4z'/%3E%3Cpath fill='%2333584c' d='M482 68h4v4h-4z'/%3E%3Cpath fill='%232a463d' d='M574 162h4v4h-4z'/%3E%3Cpath fill='%232a463d' d='M90 604h4v4h-4z'/%3E%3Cpath fill='%232a463d' d='M472 24h4v4h-4z'/%3E%3Cpath fill='%232a463d' d='M346 236h4v4h-4z'/%3E%3C/svg%3E");
+  color: var(--texto);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+
+/* La escena tiene su propio lugar: nada la tapa en ninguna pantalla. */
+main {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / clamp(300px, 33vw, 420px) minmax(0, 1fr);
+  grid-template-areas: "cabecera escena" "panel escena";
+  gap: 24px 0;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.cabecera { grid-area: cabecera; padding: var(--margen) 0 0 var(--margen); }
+#escena { grid-area: escena; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+
+h1 {
+  font: 500 clamp(32px, 3.4vw, 45px)/0.95 var(--pixel);
+  text-shadow: 3px 3px 0 var(--apoyo);
+}
+.centro { color: var(--sol); }
+h1 .centro { display: block; font-size: 2em; text-shadow: 4px 4px 0 #7a5716; }
+h1 .centro.largo { font-size: 1.25em; line-height: 1; text-wrap: balance; }
+/* Con más peso, el 2 se cierra y parece un 8. */
+#dia { font-weight: 400; }
+.intro { margin: 18px 0 22px; color: var(--suave); }
+.centrar { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px var(--borde) 0; }
+.centrar button, .centrar .boton { flex: none; padding: 0 12px; }
+.boton { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.centrando #busqueda { --marco: var(--sol); }
+/* Con una ruta a la vista, el panel necesita ese lugar. */
+.con-resultado .centrar, .con-resultado .intro { display: none; }
+.con-resultado h1 { margin-bottom: 18px; }
+
+/* Marco de pixeles: cuatro sombras rectas dejan las esquinas escalonadas. */
+#busqueda, #sugerencias, #aviso, #panel, button, .boton {
+  --marco: var(--apoyo);
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    0 calc(-1 * var(--borde)) var(--marco), 0 var(--borde) var(--marco),
+    calc(-1 * var(--borde)) 0 var(--marco), var(--borde) 0 var(--marco);
+}
+
+:focus-visible { outline: 3px solid var(--texto); outline-offset: 6px; }
+
+/* --- Buscador --- */
+
+.buscador { position: relative; margin: 0 var(--borde); }
+
+#busqueda {
+  --marco: var(--acento);
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  background: var(--placa);
+  color: var(--texto);
+  font: inherit;
+  font-size: 18px;
+}
+#busqueda::placeholder { color: var(--suave); opacity: 1; }
+#busqueda:focus-visible { --marco: var(--texto); outline: 0; }
+
+#sugerencias, #aviso {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 12px);
+  width: 100%;
+  background: var(--placa);
+}
+#aviso { padding: 14px; }
+#sugerencias {
+  max-height: min(456px, 55dvh);
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+#sugerencias li { min-height: 56px; padding: 7px 14px; cursor: pointer; }
+#sugerencias li:hover { background: #1b302a; }
+#sugerencias li[aria-selected="true"] { background: var(--acento); color: var(--noche); }
+.opcion-nombre { display: block; font-weight: 600; }
+.opcion-detalle { display: block; color: var(--suave); font-size: 14px; }
+[aria-selected="true"] .opcion-detalle { color: inherit; }
+
+/* --- Resultado --- */
+
+#panel {
+  grid-area: panel;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-height: calc(100% - var(--margen));
+  margin: 0 var(--borde) 0 calc(var(--margen) + var(--borde));
+  padding: 18px 14px 14px;
+  background: var(--placa);
+}
+
+.resumen { display: flex; align-items: center; gap: 18px; }
+#numero {
+  color: var(--acento);
+  /* Con más peso, el 2 y el 3 se cierran y parecen un 8. */
+  font: 400 112px/0.8 var(--pixel);
+  text-shadow: 4px 4px 0 #1f3a32;
+}
+#nombre { font: 400 27px/1.1 var(--pixel); overflow-wrap: anywhere; }
+#detalle { margin-top: 6px; color: var(--suave); font-size: 14px; }
+#mensaje { margin-top: 2px; }
+
+#pasos { padding: 0; list-style: none; }
+
+/* Cada paso es un planeta y una línea de puntos hacia el siguiente; al final está el sol. */
+#pasos li {
+  position: relative;
+  padding: 0 0 16px 30px;
+  background: repeating-linear-gradient(var(--apoyo) 0 4px, transparent 4px 8px) 6px 24px / 4px 100% no-repeat;
+  color: var(--suave);
+  animation: encender 0.3s steps(3) backwards;
+}
+#pasos li:nth-child(2) { animation-delay: 0.15s; }
+#pasos li:nth-child(3) { animation-delay: 0.3s; }
+#pasos li:nth-child(4) { animation-delay: 0.45s; }
+#pasos li::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 4px;
+  width: 8px;
+  height: 8px;
+  background: var(--acento);
+  box-shadow: 0 -4px var(--acento), 0 4px var(--acento), -4px 0 var(--acento), 4px 0 var(--acento);
+}
+#pasos li:last-child { min-height: 64px; background-size: 4px calc(100% - 40px); }
+#pasos li:last-child::after {
+  content: "";
+  position: absolute;
+  bottom: 12px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--sol);
+  box-shadow: 0 -2px var(--sol), 0 2px var(--sol), -2px 0 var(--sol), 2px 0 var(--sol);
+}
+/* El paso que se está jugando en la escena. */
+#pasos li { transition: color 0.15s; }
+#pasos li.activo { color: var(--texto); }
+#pasos li.activo::before { --acento: #ffffff; }
+#pasos strong { color: var(--texto); font-weight: 600; }
+#pasos strong.centro { color: var(--sol); }
+@keyframes encender { from { opacity: 0; } }
+
+.nota { color: var(--suave); font-size: 13px; }
+
+.resumen > div { flex: 1; min-width: 0; }
+.linea { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+#alcentro { position: relative; flex: none; min-height: 26px; margin: 0 var(--borde); padding: 0 8px; font-size: 14px; }
+#alcentro::after { content: ""; position: absolute; inset: -8px -6px; } /* más fácil de tocar */
+/* Se desplaza todo el panel; los botones se quedan siempre a la vista abajo. */
+#panel { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; scrollbar-width: thin; scrollbar-color: var(--acento) transparent; }
+#panel > * { flex: none; }
+.acciones {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: auto;
+  padding: var(--borde) var(--borde) 18px;
+  background: var(--placa);
+}
+/* Desvanecido: avisa que hay más texto debajo de los botones. */
+.acciones::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 16px;
+  background: linear-gradient(transparent, var(--placa));
+  pointer-events: none;
+}
+button, .boton {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 6px;
+  background: var(--apoyo);
+  color: var(--texto);
+  font: 400 16px var(--pixel);
+  white-space: nowrap;
+  cursor: pointer;
+}
+#cuenta { margin-left: 4px; }
+button:hover, .boton:hover { --marco: var(--acento); }
+button:active, .boton:active { transform: translateY(2px); }
+#otra, .principal { --marco: var(--acento); background: var(--acento); color: var(--noche); }
+#otra:hover, .principal:hover { --marco: var(--texto); }
+
+/* --- Reto del día --- */
+
+button:disabled { opacity: 0.45; cursor: default; }
+.reto .intro a { color: var(--acento); }
+.jugando .intro { display: none; }
+.jugando h1 { margin-bottom: 18px; }
+.reloj { display: flex; align-items: center; gap: 14px; margin: 0 var(--borde) 18px 0; }
+/* Cifras en letra normal: en la pixelada, el 2 y el 8 se confunden. */
+#tiempo { min-width: 4ch; font: 700 38px/1 ui-monospace, Menlo, Consolas, monospace; }
+.barra { flex: 1; height: 12px; background: var(--placa); }
+#barra { height: 100%; background: var(--acento); }
+.apurado #tiempo { color: var(--alerta); }
+.apurado #barra { background: var(--alerta); }
+#suceso { min-height: 1.45em; margin: 14px 0 0; }
+#suceso.mal { color: var(--alerta); }
+#suceso.pista { color: var(--sol); }
+.rotulo { color: var(--suave); font-size: 14px; }
+.reto h2 { font: 400 27px/1.1 var(--pixel); overflow-wrap: anywhere; }
+#portada h2 { margin-bottom: 10px; }
+#clubes, #reglas { padding: 0; list-style: none; }
+#clubes { margin-top: 4px; font-size: 15px; }
+#reglas { color: var(--suave); font-size: 15px; }
+#reglas li + li { margin-top: 4px; }
+#rotulo-ruta { margin-bottom: 8px; }
+#puntos { color: var(--sol); font: 400 72px/0.9 var(--pixel); text-shadow: 4px 4px 0 #7a5716; }
+#final h2 { margin-top: 10px; }
+#titulo-final:focus-visible { outline: 0; }
+#detalle-final { margin-top: 6px; color: var(--suave); }
+/* Mientras no se llega a la estrella, la ruta no termina en el sol. */
+#pasos.abierta li:last-child { min-height: 0; background: none; }
+#pasos.abierta li:last-child::after { content: none; }
+
+.falta { padding: var(--margen); font: 500 24px/1.4 var(--pixel); }
+
+.solo-lector {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Pantallas bajas --- */
+
+@media (max-height: 640px) {
+  main { gap: 20px 0; --margen: 16px; }
+  h1 { font-size: 22px; text-shadow: 2px 2px 0 var(--apoyo); }
+  h1 .centro, h1 .centro.largo { display: inline; font-size: 1em; text-shadow: 2px 2px 0 #7a5716; }
+  h1 #dia { font-size: 1.35em; text-shadow: none; } /* tan chico, la sombra cierra el 2 */
+  .intro { margin: 8px 0 14px; font-size: 14px; }
+  .con-resultado h1 { margin-bottom: 14px; }
+  #numero { font-size: 72px; }
+  .jugando h1 { margin-bottom: 10px; }
+  .reloj { margin-bottom: 12px; }
+  #tiempo { font-size: 30px; }
+  #suceso { margin-top: 10px; font-size: 14px; }
+  #puntos { font-size: 48px; }
+  #nombre { font-size: 21px; }
+}
+
+/* --- Celular: la escena al centro y el resultado en una hoja inferior --- */
+
+@media (max-width: 700px) {
+  main {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: "cabecera" "escena" "panel";
+    gap: 0;
+    --margen: 16px;
+  }
+  .cabecera { padding: 14px var(--margen) 8px; }
+  h1 { font-size: 27px; text-shadow: 2px 2px 0 var(--apoyo); }
+  h1 .centro, h1 .centro.largo { display: inline; font-size: 1em; text-shadow: 2px 2px 0 #7a5716; }
+  h1 #dia { font-size: 1.35em; text-shadow: none; } /* tan chico, la sombra cierra el 2 */
+  .intro { margin: 6px 0 14px; font-size: 14px; }
+  .con-resultado h1 { margin-bottom: 14px; }
+
+  #panel {
+    align-self: end;
+    gap: 10px;
+    max-height: 42dvh;
+    margin: var(--borde) 0 0;
+    padding: 12px var(--margen);
+    padding-bottom: 0;
+    box-shadow: 0 calc(-1 * var(--borde)) var(--marco);
+    font-size: 14px;
+  }
+  .resumen { gap: 14px; }
+  #numero { font-size: 60px; text-shadow: 3px 3px 0 #1f3a32; }
+  #nombre { font-size: 21px; }
+  #detalle { margin-top: 2px; font-size: 13px; }
+  #mensaje { margin-top: 0; }
+  #pasos li { padding-bottom: 8px; }
+  #pasos li:last-child { min-height: 50px; }
+  #pasos li:last-child::after { bottom: 6px; }
+  .jugando h1 { margin-bottom: 8px; }
+  .reloj { margin-bottom: 12px; }
+  #tiempo { font-size: 30px; }
+  #suceso { margin-top: 10px; font-size: 14px; }
+  .reto h2 { font-size: 21px; }
+  #portada { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; }
+  #portada h2 { margin: 0; }
+  #minimo { grid-column: 1 / -1; }
+  #clubes, #reglas { font-size: 14px; }
+  #puntos { font-size: 48px; text-shadow: 3px 3px 0 #7a5716; }
+  .acciones { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .nota { font-size: 12px; }
+}
+
+/* --- Viaje en la nave: tapa la página que sale y la que llega --- */
+
+.viaje { position: fixed; inset: 0; z-index: 10; overflow: hidden; }
+.viaje.crucero { background: var(--noche); }
+.viaje canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.viajando main { visibility: hidden; } /* mientras cargan los datos solo se ve el cielo */
+
+@media (prefers-reduced-motion: reduce) {
+  #pasos li { animation: none; }
+}
+
+/* --- Dentro de ISAC GAMES: regreso al hub, crédito y ranking --- */
+
+.hub { display: inline-block; margin-bottom: 14px; padding: 6px 0; color: var(--acento); font-size: 14px; text-decoration: none; }
+.hub:hover { color: var(--texto); }
+.isac-credito { color: var(--suave); font-size: 12px; line-height: 1.4; }
+.cabecera .isac-credito { margin-top: 16px; }
+.con-resultado .cabecera .isac-credito { display: none; }
+.esperando #escena { cursor: progress; }
+.esperando #busqueda { --marco: var(--suave); }
+
+#ranking { margin-top: 16px; }
+#ranking .fila { display: flex; gap: 14px; margin: 10px var(--borde) 12px; }
+#apodo {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--noche);
+  box-shadow: 0 -4px var(--apoyo), 0 4px var(--apoyo), -4px 0 var(--apoyo), 4px 0 var(--apoyo);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px;
+}
+#enviar { flex: none; padding: 0 14px; }
+#aviso-ranking { color: var(--sol); font-size: 14px; }
+#aviso-ranking:empty { display: none; }
+#lugares { margin-top: 4px; padding: 0; list-style: none; counter-reset: lugar; font-size: 15px; }
+#lugares li { display: flex; gap: 10px; padding: 4px 0; counter-increment: lugar; }
+#lugares li::before { content: counter(lugar) "."; min-width: 1.6em; color: var(--suave); }
+#lugares li span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#lugares li span:last-of-type { color: var(--suave); }
+#lugares .yo { color: var(--sol); }
+
+@media (max-width: 700px), (max-height: 640px) {
+  .hub { margin-bottom: 4px; padding: 2px 0; font-size: 13px; }
+  .jugando .hub { display: none; }
+  .cabecera .isac-credito { margin-top: 10px; font-size: 11px; }
+}

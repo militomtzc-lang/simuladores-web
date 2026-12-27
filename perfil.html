@@ -165,8 +165,10 @@
   var VERSION_AVISO = 'v1-2026-12';
   var PEND = 'isac_registro_pendiente';
   var NOMBRES = { weddle: 'Franchise Guesser', jeopardy: 'ISACtrivia', strands: 'StatStrands', connections: 'ISAC-Connections',
-    missing_xi: 'Missing XI', krillion: 'ISAC-Krillion', adivina: 'ISACBOT Adivina', grid: 'ISAC-Grid' };
-  var EMOJI = { weddle: '🏆', jeopardy: '🎯', strands: '🔤', connections: '🧩', missing_xi: '🏟️', krillion: '🦑', adivina: '🤖', grid: '🔢' };
+    missing_xi: 'Missing XI', krillion: 'ISAC-Krillion', adivina: 'ISACBOT Adivina', grid: 'ISAC-Grid',
+    higher_lower: 'Higher or Lower', score_guesser: 'Score Guesser', messi: 'Sistema solar de Messi' };
+  var EMOJI = { weddle: '🏆', jeopardy: '🎯', strands: '🔤', connections: '🧩', missing_xi: '🏟️', krillion: '🦑', adivina: '🤖', grid: '🔢',
+    higher_lower: '📈', score_guesser: '🎯', messi: '🪐' };
   var DEP = { mlb: '⚾ MLB', nfl: '🏈 NFL', fut: '⚽ Fútbol', nba: '🏀 NBA', multi: '🌐 Multi', f1: '🏎️ F1', tenis: '🎾 Tenis', 'sin dato': '¿? Sin dato' };
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }

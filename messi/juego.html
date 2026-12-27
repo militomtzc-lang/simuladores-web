@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08100e">
+  <meta name="color-scheme" content="dark">
+  <title>Reto del día</title>
+  <!-- Va dentro de la página para que el navegador no pida favicon.ico. -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23f4c95d' d='M2 0h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="../isac-progreso.js"></script>
+  <script src="fuente.js" defer></script>
+  <script src="textos.js" defer></script>
+  <script src="combo.js" defer></script>
+  <script src="aspecto.js" defer></script>
+  <script src="figuras.js" defer></script>
+  <script src="escena.js" defer></script>
+  <script src="juego.js" defer></script>
+  <script src="ranking.js" defer></script>
+  <script src="reto.js" defer></script>
+</head>
+<body class="reto">
+  <script src="nave.js"></script>
+  <main>
+    <div class="cabecera">
+      <a class="hub" href="../">← ISAC GAMES</a>
+      <h1>Reto del día <span id="dia" class="centro"></span></h1>
+      <p class="intro">Lleva el balón de compañero en compañero hasta la estrella. <a id="sistema" href="index.html">Ver el sistema solar</a></p>
+      <div id="jugando" hidden>
+        <div class="reloj">
+          <p id="tiempo" role="timer" aria-label="Tiempo restante"></p>
+          <div class="barra"><div id="barra"></div></div>
+        </div>
+        <div class="buscador" role="search">
+          <input id="busqueda" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+            aria-controls="sugerencias" autocomplete="off" autocapitalize="words" spellcheck="false">
+          <ul id="sugerencias" role="listbox" aria-label="Sugerencias" hidden></ul>
+          <p id="aviso" hidden></p>
+        </div>
+        <p id="suceso"></p>
+      </div>
+    </div>
+    <canvas id="escena" aria-hidden="true"></canvas>
+    <section id="panel" aria-label="Reto">
+      <div id="portada">
+        <p class="rotulo">Empieza</p>
+        <h2 id="inicio-nombre"></h2>
+        <p class="rotulo">Llega a</p>
+        <h2 id="meta-nombre" class="centro"></h2>
+        <p id="minimo"></p>
+      </div>
+      <div id="final" hidden>
+        <p id="puntos"></p>
+        <h2 id="titulo-final" tabindex="-1"></h2>
+        <p id="detalle-final"></p>
+        <div id="ranking">
+          <form id="guardar-score">
+            <label class="rotulo" for="apodo">Tu apodo para el ranking</label>
+            <div class="fila">
+              <input id="apodo" type="text" maxlength="18" autocomplete="nickname" spellcheck="false">
+              <button id="enviar" type="submit">Guardar</button>
+            </div>
+          </form>
+          <p id="aviso-ranking" role="status"></p>
+          <p class="rotulo">Ranking de hoy</p>
+          <ol id="lugares"></ol>
+        </div>
+      </div>
+      <ul id="reglas">
+        <li>Tienes 2 minutos. Escribe con quién jugó y pásale el balón.</li>
+        <li>Si no jugaron juntos, pierdes 10 segundos.</li>
+        <li>La pista cuesta 20 segundos y te dice dónde buscar.</li>
+        <li>Menos pases y más tiempo de sobra dan más puntos.</li>
+      </ul>
+      <div id="carrera">
+        <p class="rotulo" id="rotulo-clubes"></p>
+        <ul id="clubes"></ul>
+      </div>
+      <div id="ruta" hidden>
+        <p class="rotulo" id="rotulo-ruta"></p>
+        <ol id="pasos"></ol>
+      </div>
+      <p class="nota">Compañeros según la plantilla de Transfermarkt; puede que no hayan coincidido en la cancha</p>
+      <p class="isac-credito">Juego creado por Fernando Arellano y Alonso Zamanillo · Laboratorio ISAC · Datos de plantillas: Transfermarkt</p>
+      <div class="acciones">
+        <button id="jugar" type="button" class="principal" disabled>Preparando…</button>
+        <button id="pista" type="button" hidden>Pista: −20 s</button>
+        <button id="regresar" type="button" hidden>Regresar</button>
+        <button id="copiar" type="button" class="principal" hidden>Copiar resultado</button>
+      </div>
+    </section>
+  </main>
+  <p id="anuncio" class="solo-lector" aria-live="polite"></p>
+</body>
+</html>

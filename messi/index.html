@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08100e">
+  <meta name="color-scheme" content="dark">
+  <title>Sistema solar de Messi</title>
+  <!-- Va dentro de la página para que el navegador no pida favicon.ico. -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23f4c95d' d='M2 0h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="estilo.css">
+  <script src="../isac-progreso.js"></script>
+  <script src="fuente.js" defer></script>
+  <script src="textos.js" defer></script>
+  <script src="combo.js" defer></script>
+  <script src="aspecto.js" defer></script>
+  <script src="figuras.js" defer></script>
+  <script src="escena.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <script src="nave.js"></script>
+  <main>
+    <div class="cabecera">
+      <a class="hub" href="../">← ISAC GAMES</a>
+      <h1>Sistema solar de <span id="centro" class="centro">Messi</span></h1>
+      <p class="intro">Busca a un futbolista y mira cuántos compañeros de equipo lo separan de <span id="centro-intro">Messi</span>.</p>
+      <div class="buscador" role="search">
+        <input id="busqueda" type="text" role="combobox" placeholder="Ej. Julián Quiñones"
+          aria-label="Buscar futbolista" aria-autocomplete="list" aria-expanded="false"
+          aria-controls="sugerencias" autocomplete="off" autocapitalize="words" spellcheck="false">
+        <ul id="sugerencias" role="listbox" aria-label="Sugerencias" hidden></ul>
+        <p id="aviso" hidden></p>
+      </div>
+      <div class="centrar">
+        <button id="cambiar" type="button">Cambiar el centro</button>
+        <a id="reto" class="boton" href="juego.html">Reto del día</a>
+        <button id="volver" type="button" hidden>Volver a Messi</button>
+      </div>
+      <p class="isac-credito">Juego creado por Fernando Arellano y Alonso Zamanillo · Laboratorio ISAC · Datos de plantillas: Transfermarkt</p>
+    </div>
+    <canvas id="escena" aria-hidden="true"></canvas>
+    <section id="panel" aria-labelledby="nombre" hidden>
+      <div class="resumen">
+        <p id="numero"></p>
+        <div>
+          <h2 id="nombre"></h2>
+          <p id="detalle"></p>
+          <div class="linea">
+            <p id="mensaje"></p>
+            <button id="alcentro" type="button">Poner al centro</button>
+          </div>
+        </div>
+      </div>
+      <div id="ruta" tabindex="0" role="group" aria-label="Ruta hasta Messi">
+        <ol id="pasos"></ol>
+        <p class="nota">Compañeros según la plantilla de Transfermarkt; puede que no hayan coincidido en la cancha</p>
+      </div>
+      <div class="acciones">
+        <button id="otra" type="button">Otra ruta <span id="cuenta"></span></button>
+        <button id="inicio" type="button">Ver todo el sistema</button>
+      </div>
+    </section>
+  </main>
+  <p id="anuncio" class="solo-lector" aria-live="polite"></p>
+</body>
+</html>

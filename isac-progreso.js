@@ -60,7 +60,8 @@
     ['isac_adivina_v1_', 'adivina', function (v, d) { return v && v.done ? (v.won ? (hoyDe(d) ? dailyScore() : (v.score || 0)) : 0) : null; }],
     ['isac_grid_v1_', 'grid', function (v) { return v && v.done ? (v.score || 0) : null; }],
     ['isac_higher_lower_v1_', 'higher-lower', function (v) { return v && v.done ? (v.score || 0) : null; }],
-    ['isac_score_guesser_v1_', 'score-guesser', function (v) { return v && v.done ? (v.score || 0) : null; }]
+    ['isac_score_guesser_v1_', 'score-guesser', function (v) { return v && v.done ? (v.score || 0) : null; }],
+    ['isac_messi_v1_', 'messi', function (v) { return v && v.done ? (v.score || 0) : null; }]
   ];
 
   function detectar(key, raw) {
@@ -203,7 +204,7 @@
      página/juego, deporte, tipo (visita | inicio | fin), fecha del reto, puntos y si es celular. Nada de IP,
      correos ni datos personales. Respeta "Do Not Track"/GPC. Si Supabase falla, no pasa nada. */
   var TRACK_KEY = 'isac_track_v1';
-  var JUEGOS = ['franchise-guesser', 'isactrivia', 'strands', 'connections', 'missing-xi', 'krillion', 'adivina', 'grid', 'higher-lower', 'score-guesser'];
+  var JUEGOS = ['franchise-guesser', 'isactrivia', 'strands', 'connections', 'missing-xi', 'krillion', 'adivina', 'grid', 'higher-lower', 'score-guesser', 'messi'];
   function trackOff() {
     try { return navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true; } catch (e) { return true; }
   }
@@ -225,6 +226,7 @@
   }
   var statusPromesa = null;
   function deporteDe(juego, fecha) {
+    if (juego === 'messi') return Promise.resolve('fut');   // siempre es de fútbol y no está en status.json
     var local = null;
     try { if (paginaActual() === juego) local = normDeporte(deporteDelReto()); } catch (e) {}
     if (local) return Promise.resolve(local);
@@ -570,7 +572,7 @@
        adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
      - En el hub (≤ 600 px) carga isac-app-hub.js: la app con pestañas Hoy · Semana · Ranking · Perfil (etapa 2).
      Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
-  var VERSION = 'v2027-01-01a';
+  var VERSION = 'v2027-01-01b';
   var APP_JUEGOS = ['krillion', 'connections', 'grid', 'missing-xi', 'franchise-guesser', 'strands', 'isactrivia', 'adivina', 'higher-lower', 'score-guesser'];   // juegos con adaptador (etapa 1; grid desde v2026-12-02e; missing-xi y franchise-guesser desde v2026-12-02f; strands desde v2026-12-03a; isactrivia desde v2026-12-03b; adivina desde v2026-12-03d; higher-lower y score-guesser desde v2026-12-03e)
   function tactil() {
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
