@@ -82,6 +82,8 @@
   .ia-dia.hoy { border-color: #00593f; color: #00593f; font-weight: 800; }
   .ia-dia.sel { background: #00593f; border-color: #00593f; color: #fff; }
   .ia-sello { text-align: center; font-size: 11.5px; color: #64748b; padding: 12px 0 2px; letter-spacing: .04em; }
+  /* crédito del juego: en celular va al pie del menú ⋯ (la pantalla del juego es fija y taparía el del final de la página) */
+  body > .isac-credito { display: none !important; }
   /* ranking compacto (menú y tarjeta de resultado) */
   .ia-rank { font-size: 14px; }
   .ia-rank ol { list-style: none; margin: 0; padding: 0; }
@@ -200,6 +202,7 @@
   }
 
   /* ---------- menú ⋯ ---------- */
+  function credito() { var c = document.querySelector('.isac-credito'); return c ? '<div class="ia-sello ia-credito">' + esc(c.textContent.trim()) + '</div>' : ''; }
   function abrirMenu() {
     var items = [
       ['arch', '📅', 'Archivo'],
@@ -214,7 +217,7 @@
       var sinFlecha = it[0] === 'comp' || it[0] === 'tec' || (extras[it[0]] && extras[it[0]].accion);
       return '<button type="button" class="ia-item" data-k="' + it[0] + '"><span>' + it[1] + '</span>' + it[2] + '<i>' + (sinFlecha ? '' : '▾') + '</i></button>' +
         '<div class="ia-panel" data-p="' + it[0] + '"></div>';
-    }).join('') + '<div class="ia-sello">ISAC GAMES ' + esc(VERSION) + '</div>';
+    }).join('') + credito() + '<div class="ia-sello">ISAC GAMES ' + esc(VERSION) + '</div>';
     menu.querySelectorAll('.ia-item').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.k, p = menu.querySelector('.ia-panel[data-p="' + k + '"]');

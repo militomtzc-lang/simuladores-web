@@ -89,6 +89,78 @@
     .isac-share-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9999; background: #00593f; color: #fff; padding: 0.45rem 1rem; border-radius: 999px; font-family: 'Sora', sans-serif; font-size: 0.84rem; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
     /*isac-fg-deporte:css*/ .guess-table.fg-5 .guess-row { grid-template-columns: 1.85fr 1fr 0.95fr 0.9fr 0.85fr 1.25fr; } .guess-table.fg-5 { min-width: 720px; } .fg-modo { display: inline-block; margin-top: 0.45rem; font-size: 0.85rem; font-weight: 700; color: #00593f; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 2px 12px; }
   </style>
+<script>/*isac-nombres:ini*/
+/* Comparador de nombres tolerante, compartido por los juegos donde se escribe. Lo incrusta patch_reset2027.py.
+   Ignora acentos, mayúsculas, signos y letras especiales (ł, ø, ß); perdona letras que suenan igual y errores de
+   dedo según el largo: 4-7 letras = 1, 8-11 = 2, 12 o más = 3 (cambiar dos letras de lugar cuenta como 1). */
+window.isacNombres = (() => {
+  const ESP = { 'ł': 'l', 'ø': 'o', 'đ': 'd', 'ð': 'd', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ı': 'i', 'þ': 'th' };
+  const letras = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[łøđðßæœıþ]/g, c => ESP[c]);
+  const clave = s => letras(s).replace(/[^a-z0-9]/g, '');
+  const palabras = s => letras(s).replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
+  const sonido = k => k.replace(/ph/g, 'f').replace(/ck|qu|q|c(?![eih])/g, 'k').replace(/c(?=[ei])|z/g, 's').replace(/y/g, 'i')
+    .replace(/w|v/g, 'b').replace(/(?<![cs])h/g, '').replace(/(.)\1+/g, '$1');
+  const margen = n => (n < 4 ? 0 : n < 8 ? 1 : n < 12 ? 2 : 3);
+  function distancia(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let p2 = null, p1 = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const c = [i]; let min = i;
+      for (let j = 1; j <= b.length; j++) {
+        c[j] = Math.min(p1[j] + 1, c[j - 1] + 1, p1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1);
+        if (c[j] < min) min = c[j];
+      }
+      if (min > max) return max + 1;
+      p2 = p1; p1 = c;
+    }
+    return p1[b.length];
+  }
+  /* 0 = exacto, 0.5 = suena igual, 1-3 = errores de dedo, Infinity = no es */
+  function costo(g, k) {
+    if (!g || !k) return Infinity;
+    if (g === k) return 0;
+    const n = Math.min(g.length, k.length);
+    if (n >= 4 && sonido(g) === sonido(k)) return 0.5;
+    const m = margen(n), d = m ? distancia(g, k, m) : 1;
+    return d <= m ? d : Infinity;
+  }
+  /* un solo jugador correcto (Missing XI). `otros` = nombres de los demás: si escribiste a otro tal cual, no se perdona */
+  function acepta(texto, nombres, otros) {
+    const g = clave(texto);
+    if (!g) return false;
+    const ks = new Set(nombres.map(clave));
+    const w = palabras(nombres[0]);                       /* "van dijk" también vale para "Virgil van Dijk" */
+    for (let i = 1; i < w.length; i++) if (w.slice(i).join('').length >= 3) ks.add(w.slice(i).join(''));
+    if (ks.has(g)) return true;
+    if ((otros || []).some(o => clave(o) === g)) return false;
+    return [...ks].some(k => costo(g, k) < Infinity);
+  }
+  /* el único elemento más parecido de una lista; si dos empatan no se adivina: null */
+  function mejor(texto, lista, nombresDe, minimo) {
+    const g = clave(texto);
+    if (!g) return null;
+    let mejorC = Infinity, quien = new Set();
+    for (const x of lista) for (const n of nombresDe(x)) {
+      const k = clave(n);
+      if (k !== g && Math.min(k.length, g.length) < (minimo || 5)) continue;
+      const c = costo(g, k);
+      if (c < mejorC) { mejorC = c; quien = new Set([x]); } else if (c === mejorC && c < Infinity) quien.add(x);
+      if (c === 0) return x;
+    }
+    return quien.size === 1 ? [...quien][0] : null;
+  }
+  /* sugerencias parecidas (buscadores con lista): índices ordenados del más parecido al menos */
+  function parecidos(texto, claves, tope) {
+    const g = clave(texto);
+    if (g.length < 4) return [];
+    const r = [];
+    claves.forEach((ks, i) => { let c = Infinity; for (const k of ks) c = Math.min(c, costo(g, k)); if (c < Infinity) r.push([c, i]); });
+    return r.sort((a, b) => a[0] - b[0]).slice(0, tope || 8).map(x => x[1]);
+  }
+  return { clave, palabras, costo, acepta, mejor, parecidos };
+})();
+/*isac-nombres:fin*/</script>
 </head>
 <body>
   <section class="wrapper">
@@ -496,11 +568,15 @@
       const q = normalize(searchInput.value.trim());
       if (!q) { dropdown.classList.add('hidden'); return; }
 
-      const matches = FRANCHISES.filter(f =>
+      let matches = FRANCHISES.filter(f =>
         fgEnModo(f) /*isac-fg-deporte:buscar*/ &&
         (normalize(f.name).includes(q) || normalize(f.aliases).includes(q) || normalize(f.league).includes(q) || normalize(f.city).includes(q))
       ).slice(0, 8);
 
+      if (!matches.length) {   // nada tal cual: los más parecidos (errores de dedo)
+        const pool = FRANCHISES.filter(fgEnModo);
+        matches = isacNombres.parecidos(q, pool.map(f => [isacNombres.clave(f.name), isacNombres.clave(f.city), ...isacNombres.palabras(f.name), ...isacNombres.palabras(f.aliases)])).map(i => pool[i]);
+      }
       if (!matches.length) { dropdown.classList.add('hidden'); return; }
 
       dropdown.innerHTML = matches.map(m => `
@@ -746,5 +822,6 @@
   } catch (e) { console.warn('[home]', e); }
 })();
 </script>
+<p class="isac-credito" style="text-align:center;font-size:.68rem;line-height:1.4;color:#64748b;margin:0;padding:10px 16px 16px;">Juego creado por Emilio Martínez · Laboratorio ISAC</p>
 </body>
 </html>

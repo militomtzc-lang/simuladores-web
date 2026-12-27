@@ -65,7 +65,9 @@
   function listo() { return typeof puzzle !== 'undefined' && !!puzzle && typeof slotStates !== 'undefined'; }
   function hoy() { return window.ISAC_PROGRESO && ISAC_PROGRESO.hoy ? ISAC_PROGRESO.hoy() : todayStr; }
   function fmt(s) { s = Math.max(0, s | 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-  function aciertos() { return listo() ? puzzle.positions.filter(function (p) { return slotStates[p.id] && slotStates[p.id].correct; }).length : 0; }
+  /* reset 2027: solo cuentan los 4 por adivinar; con el juego anterior (sin porAdivinar) cuentan todos */
+  function meta() { return typeof porAdivinar === 'function' ? porAdivinar() : puzzle.positions; }
+  function aciertos() { return listo() ? meta().filter(function (p) { return slotStates[p.id] && slotStates[p.id].correct; }).length : 0; }
   function abierto() { var p = document.getElementById('answerPanel'); return !!p && p.classList.contains('visible'); }
 
   /* círculos y letra de la cancha: bajan hasta que todos los renglones caben y ningún nombre se corta */
@@ -130,14 +132,14 @@
     info: function () { return listo() ? puzzle.theme : ''; },
     contador: function () {
       if (!listo()) return null;
-      var t = puzzle.positions.length;
+      var t = meta().length;
       if (gameOver) return [score, 'PTS · ' + aciertos() + '/' + t];
       return [aciertos() + '/' + t, (MAX_WRONG - wrongAttempts) + ' VIDAS · ' + fmt(timerSecs)];
     },
     ayuda: function () {
       var ctx = listo() ? '<p style="margin:8px 0 0;font-size:13px;color:#64748b"><b>' + APP.esc(puzzle.theme) + '</b> — ' + APP.esc(puzzle.context) + '</p>' : '';
-      return '<p style="margin:0 0 6px">Adivina la alineación completa, un jugador a la vez.</p><ul>' +
-        '<li>Toca una posición de la cancha, escribe el nombre o el apellido del jugador y toca <b>Confirmar</b> (o <b>Enviar</b>).</li>' +
+      return '<p style="margin:0 0 6px">Adivina a los jugadores que faltan en la alineación, uno a la vez.</p><ul>' +
+        '<li>Toca una posición de la cancha, escribe el nombre o el apellido del jugador (no importan los acentos ni un error de dedo) y toca <b>Confirmar</b> (o <b>Enviar</b>).</li>' +
         '<li>Cada acierto vale 100 puntos. Las pistas lo bajan: con 1 pista 95, con 2 85 y con 3 70.</li>' +
         '<li>Tienes 5 vidas: cada nombre equivocado gasta una. Se termina al completar la alineación o al acabarse las vidas.</li></ul>' + ctx;
     },
