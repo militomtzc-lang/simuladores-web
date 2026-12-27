@@ -572,7 +572,7 @@
        adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
      - En el hub (≤ 600 px) carga isac-app-hub.js: la app con pestañas Hoy · Semana · Ranking · Perfil (etapa 2).
      Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
-  var VERSION = 'v2027-01-01b';
+  var VERSION = 'v2027-01-01c';
   var APP_JUEGOS = ['krillion', 'connections', 'grid', 'missing-xi', 'franchise-guesser', 'strands', 'isactrivia', 'adivina', 'higher-lower', 'score-guesser'];   // juegos con adaptador (etapa 1; grid desde v2026-12-02e; missing-xi y franchise-guesser desde v2026-12-02f; strands desde v2026-12-03a; isactrivia desde v2026-12-03b; adivina desde v2026-12-03d; higher-lower y score-guesser desde v2026-12-03e)
   function tactil() {
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
@@ -627,6 +627,30 @@
         var b = document.getElementById('cuentaBtn');
         var pwa = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
         if (b && b.hidden && pwa) b.hidden = false;
+      });
+    } catch (e) {}
+  })();
+  /* Estética de 8 bits (2026-12-27): se activa página por página en JUEGOS_8BITS. Con ?estilo=8bits en la dirección se ve
+     antes de activarla y con ?estilo=normal se ve como era. Modo claro u oscuro: lo que elija la persona (isac_tema) o, si
+     no ha elegido, el de su dispositivo; ?tema=claro|oscuro lo fuerza para probar. */
+  var JUEGOS_8BITS = ['hub', 'rotacion', 'perfil', 'franchise-guesser', 'isactrivia', 'strands', 'connections', 'missing-xi', 'krillion', 'adivina', 'grid', 'higher-lower', 'score-guesser'];
+  var CON_8BITS = JUEGOS.concat(['hub', 'rotacion', 'perfil']).filter(function (x) { return x !== 'messi'; });   // messi ya es así
+  (function estilo8() {
+    try {
+      var pg = paginaActual() || (/perfil\.html$/.test(location.pathname) ? 'perfil' : null), root = document.documentElement;
+      var q = /[?&]estilo=(8bits|normal)\b/.exec(location.search);
+      if (CON_8BITS.indexOf(pg) < 0 || (q ? q[1] !== '8bits' : JUEGOS_8BITS.indexOf(pg) < 0)) return;
+      var t = (/[?&]tema=(claro|oscuro)\b/.exec(location.search) || [])[1];
+      try { t = t || localStorage.getItem('isac_tema'); } catch (e) {}
+      if (t !== 'claro' && t !== 'oscuro') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro';
+      root.dataset.tema = t;
+      root.dataset.pagina = pg;
+      root.classList.add('isac8', 'isac8-cargando');   // no se ve la página a medio vestir (máximo 2.5 s)
+      setTimeout(function () { root.classList.remove('isac8-cargando'); }, 2500);
+      estilo('isac8-pre', 'html.isac8-cargando body { visibility: hidden; }');
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = ROOT + 'isac-8bits.css?v=' + VERSION; document.head.appendChild(l);
+      ['isac-figuras.js', 'isac-8bits.js'].forEach(function (f) {
+        var s = document.createElement('script'); s.src = ROOT + f + '?v=' + VERSION; s.async = false; document.head.appendChild(s);
       });
     } catch (e) {}
   })();

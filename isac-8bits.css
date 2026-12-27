@@ -1,0 +1,160 @@
+/* ISAC GAMES · estética de 8 bits, tomada del Sistema solar de Messi (Fernando Arellano y Alonso Zamanillo).
+   La carga isac-progreso.js solo donde está activada (JUEGOS_8BITS) y todo cuelga de html.isac8, así que lo demás no cambia.
+   Dos modos: data-tema="oscuro" y data-tema="claro" (botón ☀️/🌙; sin elegir, el del dispositivo).
+   Los colores fijos que cada juego trae en su propio CSS los pasa a estas variables isac-8bits.js. */
+/* sin números: en la letra de pixel el 5 se confunde con un 8, así que los dígitos salen en letra normal */
+@font-face { font-family: 'Pixelify Sans'; src: url('messi/fuentes/PixelifySans%5Bwght%5D.ttf') format('truetype'); font-weight: 400 700; font-display: swap;
+  unicode-range: U+20-2F, U+3A-7E, U+A1, U+BF-17F; }
+html.isac8 {
+  color-scheme: dark;
+  --noche: #08100e; --placa: #101d19; --hueco: #0c1714; --acento: #7fb5a3; --sobre: #08100e; --apoyo: #33584c; --boton: #33584c;
+  --texto: #eaf3ef; --suave: #a9c0b8; --tenue: #8aa39a; --titulo: #f4c95d; --sombra: #7a5716; --sol: #f4c95d; --alerta: #f08a6b;
+  --aviso: #f4c95d; --aviso-fondo: #221b0b; --aviso-borde: #7a5716; --mal: #f59c80; --mal-fondo: #2f1711; --bien: #8fe0b8; --bien-fondo: #12382a;
+  --info: #9fd0f5; --info-fondo: #11293a; --punto1: #5d7f74; --punto2: #33584c;
+}
+html.isac8[data-tema="claro"] {
+  color-scheme: light;
+  --noche: #e4eee8; --placa: #fbfdfb; --hueco: #eef4f0; --acento: #00593f; --sobre: #ffffff; --apoyo: #8fb3a4; --boton: #cfe2d9;
+  --texto: #10231c; --suave: #435a50; --tenue: #5b7066; --titulo: #00593f; --sombra: #a8d0c0; --sol: #8a5a00; --alerta: #c9462b;
+  --aviso: #744600; --aviso-fondo: #fff1c9; --aviso-borde: #d9a92e; --mal: #a5231a; --mal-fondo: #fde4df; --bien: #0b6040; --bien-fondo: #cfeedd;
+  --info: #0c4a6e; --info-fondo: #dcefff; --punto1: #b5cdc1; --punto2: #c6dad0;
+}
+html.isac8 {
+  --pixel: 'Pixelify Sans', 'Sora', system-ui, sans-serif;
+  --marco: 0 -3px var(--c, var(--apoyo)), 0 3px var(--c, var(--apoyo)), -3px 0 var(--c, var(--apoyo)), 3px 0 var(--c, var(--apoyo));
+  /* variables de los juegos y del hub */
+  --green-dark: var(--acento); --green-main: var(--acento); --green-soft: var(--bien-fondo); --green: var(--acento); --green-hover: var(--acento);
+  --green-light: var(--bien-fondo); --green-border: var(--apoyo); --bg-page: var(--noche); --bg-card: var(--placa); --text-main: var(--texto);
+  --text-muted: var(--suave); --border-subtle: var(--apoyo); --radius: 0px; --tile: var(--placa); --tile-border: var(--apoyo);
+  --gold-light: var(--aviso-fondo); --gold-dark: var(--aviso); --ok: var(--bien); --bad: var(--mal);
+  --bg: var(--noche); --card: var(--placa); --text: var(--texto); --muted: var(--suave); --border: var(--apoyo);   /* perfil y rotación */
+}
+html.isac8[data-pagina="strands"] { --green-soft: var(--acento); }
+html.isac8[data-pagina="strands"] .tile.found-theme { color: var(--sobre); }
+html.isac8 .tab.active small { color: inherit; }
+html.isac8 .guess-row .cell.close, html.isac8 .guess-row .cell.close * { color: #10231c !important; }
+html.isac8 .guess-row .cell.exact { background: #137a3a; }
+html.isac8 .legend .chip { color: #10231c; }
+html.isac8-cargando body { visibility: hidden; }
+html.isac8 body { background-color: var(--noche); color: var(--texto);
+  background-image: radial-gradient(var(--punto1) 1px, transparent 1.2px), radial-gradient(var(--punto2) 1.5px, transparent 1.7px);
+  background-size: 173px 191px, 311px 277px; background-position: 40px 60px, 120px 20px; }
+html.isac8 * { font-variant-ligatures: none !important; }   /* en la letra de pixel «fi» unida parece una A */
+html.isac8 body *, html.isac8 body *::before, html.isac8 body *::after { border-radius: 0 !important; }
+
+/* letra: títulos y botones en pixel; el texto corrido se queda en letra normal para que se lea */
+html.isac8 :is(h1, h2, h3, .summary-title, .modal-title, .panel-title, .btn-primary, .btn-sec, .btn-share, .btn-submit, .btn-hint, .modal-btn, .btn-today,
+  .btn-refresh, .mx-btn-board, .hl-btn, .btn, .sg-dock button, .hl-nombre, .group-title, .category-header) { font-family: var(--pixel) !important; font-weight: 500 !important; letter-spacing: 0; }
+html.isac8 h1 { color: var(--titulo); text-shadow: 3px 3px 0 var(--sombra); }
+html.isac8 :is(.hud-value, .stat-val) { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; font-size: 1.35rem; color: var(--titulo); white-space: nowrap; }
+
+/* piezas: esquinas de pixel con cuatro sombras rectas en lugar de bordes redondeados */
+html.isac8 :is(.hud-box, .context-box, .answer-panel, .summary-card, .stat-box, .modal-box, .modal-card, .btn-submit, .btn-primary, .btn-sec, .btn-share, .modal-btn,
+  .hint-btn, .btn-hint, .btn-today, .btn-refresh, .mx-btn-board, .search-input, .modal-input, .nick-input, .text-input, .answer-input, .hint-text, .archive-banner,
+  .field-container, .theme-pill, .toast-msg, .hl-card, .hl-btn, .sg-card, .sg-dock button, .board-card, .clue-card, .progress-card, .field-card, .wrapper > .card, #stage > .card,
+  .wrapper .tab, .picker, .play-area > .card) { border: 0 !important; box-shadow: var(--marco); }
+html.isac8 .field-container { overflow: visible; margin-left: 3px; margin-right: 3px; width: auto; }
+html.isac8 .field-svg-bg { overflow: hidden; }
+html.isac8 .answer-row { border: 0; background: var(--hueco); }
+html.isac8 .badge, html.isac8 .back-link { border: 0; background: none; padding-left: 0; color: var(--acento); }
+html.isac8 .game-header { border-bottom: 0; padding-bottom: 0; }
+html.isac8 select { color-scheme: inherit; background: var(--placa); color: var(--texto); }
+html.isac8 :is(.btn-submit, .btn-primary, .btn-share, .modal-btn, .btn, .hl-btn.mas, .sg-dock button) { --c: var(--acento); background: var(--acento) !important; color: var(--sobre) !important; }
+html.isac8 :is(.btn-submit, .btn-primary, .btn-share, .modal-btn, .btn, .hl-btn, .sg-dock button):hover { --c: var(--texto); }
+html.isac8 :is(.hint-btn, .btn-hint, .btn-sec, .btn-today, .btn-refresh, .mx-btn-board, .hl-btn.menos) { background: var(--boton) !important; color: var(--texto) !important; }
+html.isac8 :is(.hint-btn, .btn-hint, .btn-sec, .btn-today, .btn-refresh, .mx-btn-board):hover { --c: var(--acento); }
+html.isac8 button:active { transform: translateY(2px); }
+html.isac8 .hint-row, html.isac8 .search-row { gap: 12px; padding: 0 3px; }
+html.isac8 :is(.search-input, .modal-input, .nick-input, .text-input, .answer-input) { --c: var(--acento); background: var(--placa); color: var(--texto); }
+html.isac8 :is(.search-input, .modal-input, .nick-input, .text-input, .answer-input):focus { --c: var(--texto); }
+html.isac8 :is(.hint-text, .archive-banner) { --c: var(--aviso-borde); background: var(--aviso-fondo); color: var(--aviso); }
+html.isac8 .theme-pill { background: var(--placa); color: var(--texto); }
+html.isac8 .context-box { border-left: 0; }
+html.isac8 .toast-msg { --c: var(--acento); background: var(--placa); color: var(--texto); }
+html.isac8 .toast-msg:is(.err, .bad, .warn) { --c: var(--alerta); color: var(--mal); }
+html.isac8 .toast-msg.ok { color: var(--bien); }
+html.isac8 .progress-bar { height: 12px; background: var(--placa); }
+html.isac8 .progress-fill { background: var(--acento); transition: width .4s steps(8); }
+html.isac8 .life-dot { width: 14px; height: 14px; background: var(--alerta); clip-path: polygon(14% 0, 43% 0, 43% 14%, 57% 14%, 57% 0, 86% 0, 86% 14%, 100% 14%, 100% 57%, 86% 57%, 86% 71%, 71% 71%, 71% 86%, 57% 86%, 57% 100%, 43% 100%, 43% 86%, 29% 86%, 29% 71%, 14% 71%, 14% 57%, 0 57%, 0 14%, 14% 14%); }
+html.isac8 .life-dot.lost { background: var(--apoyo); transform: none; }
+html.isac8 .isac-credito { color: var(--suave) !important; }
+html.isac8 #isac-aviso-apodo { background: var(--aviso-fondo) !important; color: var(--aviso) !important; border-bottom: 3px solid var(--aviso-borde) !important; }
+html.isac8 #isac-aviso-apodo a { background: var(--acento) !important; color: var(--sobre) !important; }
+/* estilos escritos dentro del HTML de los juegos (no pasan por el traductor) */
+html.isac8 :is([style*="color:#475569"], [style*="color:#64748b"], [style*="color: #475569"], [style*="color: #64748b"]) { color: var(--suave) !important; }
+
+/* deportistas y botón de modo */
+html.isac8 canvas.isac8-fig { image-rendering: pixelated; display: block; flex: none; }
+html.isac8 #isac-sport-sticker { display: none !important; }
+html.isac8 h1 .isac8-fig { display: inline-block; height: 1.35em; width: auto; vertical-align: -.2em; margin-left: .3em; }
+.isac8-tema { font: 600 14px/1 'Sora', system-ui, sans-serif; min-height: 40px; padding: 0 12px; border: 0; cursor: pointer; background: var(--placa); color: var(--texto); box-shadow: var(--marco); white-space: nowrap; }
+html.isac8 .isac8-tema.fijo { position: absolute; top: 14px; right: 16px; z-index: 30; }
+html.isac8 body.ia-on .isac8-tema.fijo { display: none; }
+html.isac8 .hl-card { position: relative; }
+html.isac8 .hl-card .isac8-fig { height: clamp(72px, 13vh, 118px); width: auto; margin: 0 auto 4px; }
+html.isac8 .cell .isac8-fig { height: 46%; width: auto; max-width: 90%; object-fit: contain; }
+html.isac8 .sg-mk .isac8-fig { height: 74px; width: auto; margin: 6px auto 0; }
+
+/* hub */
+html.isac8 .topbar { background: var(--placa); border-bottom-color: var(--apoyo); }
+html.isac8 body > main .card { border: 0; box-shadow: var(--marco); position: relative; }
+html.isac8 body > main .card.jugado { background: var(--hueco); }
+html.isac8 body > main .card > .isac8-fig { position: absolute; right: 12px; top: 10px; height: 62px; width: auto; }
+html.isac8 .isac8-equipo { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 14px 0 0; }
+html.isac8 .isac8-equipo .isac8-fig { height: 78px; width: auto; }
+html.isac8 .sec-title { color: var(--titulo) !important; }
+html.isac8 .brand-logo { filter: none; }
+html.isac8 #ia-hub .h-marca, html.isac8 #ia-hub .cta, html.isac8 #ia-hub-tabs button { font-family: var(--pixel) !important; font-weight: 500 !important; }
+html.isac8 #ia-hub .h-marca { color: var(--titulo); font-size: 23px; }
+html.isac8 #ia-hub .card { border: 0; box-shadow: var(--marco); margin: 3px; }
+html.isac8 #ia-hub .cards { gap: 8px; }
+html.isac8 #ia-hub .card .isac8-fig { position: absolute; right: 8px; bottom: 8px; height: 50px; width: auto; pointer-events: none; }
+html.isac8 #ia-hub .isac8-tema { width: 100%; min-height: 46px; margin: 3px 0 16px; }
+
+/* Missing XI: el jugador de pixel ocupa el lugar del círculo */
+html.isac8 .slot-circle { width: 76px; height: 84px; border: 0 !important; border-radius: 0; background: none !important; backdrop-filter: none; box-shadow: none !important; font-size: 0 !important; align-items: flex-end; }
+html.isac8 .slot-circle::after { content: none !important; }
+html.isac8 .slot-circle canvas { height: 100%; width: auto; image-rendering: pixelated; }
+html.isac8 .slot-circle.selected canvas, html.isac8 .player-slot:hover .blank canvas { filter: drop-shadow(0 0 0 #f4c95d) drop-shadow(0 0 4px #f4c95d); }
+html.isac8 .slot-circle.blank b { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: 400 26px/1 var(--pixel); color: #f4c95d; text-shadow: 2px 2px 0 #08100e; }
+html.isac8 .player-slot:has(.revealed) { opacity: 1; }
+html.isac8 .slot-circle.correct canvas { animation: isac8-salto .5s steps(4) 2; }
+@keyframes isac8-salto { 50% { transform: translateY(-8px); } }
+html.isac8 .player-slot { width: 104px; gap: 3px; }
+html.isac8 .slot-name { font: 400 .95rem/1.05 var(--pixel); color: #fff; text-shadow: 1px 1px 0 #08100e, -1px 0 0 #08100e, 0 -1px 0 #08100e, 1px 0 0 #08100e, 0 1px 0 #08100e; max-width: 104px; }
+html.isac8 .slot-circle.correct ~ .slot-name { color: #f4c95d; }
+html.isac8 .slot-pos { color: #d7e6df; font-size: .68rem; text-shadow: 1px 1px 0 #08100e; }
+html.isac8 .field-row { gap: .4rem; }
+
+html.isac8 .hint-btn { font-size: .84rem; font-weight: 700; }
+
+/* capa de celular */
+html.isac8 body.ia-on .ia-head { background: var(--placa); border-bottom: 3px solid var(--apoyo); color: var(--texto); }
+html.isac8 .ia-tit b { color: var(--titulo); font-family: var(--pixel); font-weight: 500; font-size: 18px; white-space: nowrap; }
+html.isac8 .ia-cont b { color: var(--titulo); font-family: ui-monospace, Menlo, monospace; font-size: 16px; }
+html.isac8 .ia-menu { border-top: 4px solid var(--acento); }
+html.isac8 .ia-dia.hoy { color: var(--aviso); border-color: var(--aviso); }
+html.isac8 .ia-dia.sel { background: var(--acento); color: var(--sobre); }
+html.isac8 .ia-rank li.yo { background: var(--aviso-fondo); outline-color: var(--aviso-borde); color: var(--aviso); }
+html.isac8 .ia-tec { background: var(--noche); border-top: 3px solid var(--apoyo); }
+html.isac8 .ia-tec button { background: var(--placa); color: var(--texto); box-shadow: 0 3px 0 var(--apoyo); }
+html.isac8 .ia-tec button.esp { background: var(--boton); color: var(--texto); }
+html.isac8 .ia-tec button.ok, html.isac8 .ia-tec button.on { background: var(--acento); color: var(--sobre); }
+html.isac8 body.ia-on :is(#summary-card, #summaryCard) { background: var(--noche); border-top: 4px solid var(--acento) !important; box-shadow: none; }
+html.isac8 body.ia-on .ia-tab { background: var(--placa) !important; color: var(--texto) !important; border-color: var(--apoyo) !important; font-family: var(--pixel) !important; font-weight: 500 !important; font-size: 16px !important; }
+html.isac8 body.ia-on .ia-tab.on { background: var(--acento) !important; color: var(--sobre) !important; }
+html.isac8 body.ia-missing-xi :is(#contextBox, #answerPanel.visible) { background: var(--placa); border-top: 3px solid var(--acento) !important; box-shadow: none; }
+html.isac8 body.ia-missing-xi #contextBox::before { color: var(--titulo); font: 500 17px/1.2 var(--pixel); }
+html.isac8 body.ia-missing-xi .field-container { margin: 3px !important; }
+html.isac8 body.ia-missing-xi .slot-circle { width: calc(var(--mx-c, 46px) * 1.2); height: calc(var(--mx-c, 46px) * 1.25); }
+html.isac8 body.ia-missing-xi .slot-name { font-size: calc(var(--mx-f, 10px) * 1.25) !important; }
+html.isac8 body.ia-missing-xi .hint-btn { font-size: .78rem; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+html.isac8 body.ia-missing-xi :is(.hint-row, .search-row) { gap: 9px; }
+html.isac8 body.ia-missing-xi .hint-row { margin-bottom: 10px !important; }
+@media (prefers-reduced-motion: reduce) { html.isac8 .slot-circle canvas { animation: none !important; } }
+html.isac8 :is(.top-nav, .isac-top-nav) { display: flex; align-items: center; gap: 14px; }
+html.isac8 .isac8-tema.en-nav { margin-left: auto; margin-right: 3px; }
+html.isac8 [style*="background:#f1f5f9"][style*="color:#0f172a"] { background: var(--boton) !important; color: var(--texto) !important; border-color: var(--apoyo) !important; }
+html.isac8 #play-btn { font-family: var(--pixel) !important; font-weight: 500 !important; }
+html.isac8 .tile.found-spangram { color: #1b1300; }
+html.isac8[data-pagina="rotacion"] .badge { color: var(--texto); }

@@ -211,10 +211,11 @@
       ['comp', '📤', 'Compartir']
     ];
     if (tec) items.push(['tec', '⌨️', 'Teclado: ' + (modoTeclado() === 'isac' ? 'ISAC (cambiar al del iPhone)' : 'iPhone (cambiar al de ISAC)')]);
+    if (window.ISAC_TEMA) items.push(['tema', '🎨', esc(window.ISAC_TEMA.texto())]);   // claro u oscuro (estética de 8 bits)
     var extras = {};
     try { ((cfg.menu && cfg.menu()) || []).slice().reverse().forEach(function (x) { extras[x.k] = x; items.unshift([x.k, x.icono, esc(x.texto)]); }); } catch (e) { console.warn('[isac-app] menú', e); }
     menu.innerHTML = '<div class="ia-asa"></div>' + items.map(function (it) {
-      var sinFlecha = it[0] === 'comp' || it[0] === 'tec' || (extras[it[0]] && extras[it[0]].accion);
+      var sinFlecha = it[0] === 'comp' || it[0] === 'tec' || it[0] === 'tema' || (extras[it[0]] && extras[it[0]].accion);
       return '<button type="button" class="ia-item" data-k="' + it[0] + '"><span>' + it[1] + '</span>' + it[2] + '<i>' + (sinFlecha ? '' : '▾') + '</i></button>' +
         '<div class="ia-panel" data-p="' + it[0] + '"></div>';
     }).join('') + credito() + '<div class="ia-sello">ISAC GAMES ' + esc(VERSION) + '</div>';
@@ -224,6 +225,7 @@
         if (extras[k] && extras[k].accion) { cerrarMenu(); try { extras[k].accion(); } catch (e) { console.warn('[isac-app] menú', e); } return; }
         if (k === 'comp') { compartir(); return; }
         if (k === 'tec') { cambiarTeclado(); return; }
+        if (k === 'tema') { window.ISAC_TEMA.cambiar(); cerrarMenu(); return; }
         var abierto = p.classList.contains('on');
         menu.querySelectorAll('.ia-panel').forEach(function (x) { x.classList.remove('on'); });
         if (abierto) return;
