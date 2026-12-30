@@ -75,7 +75,10 @@ html.isac8 .toast-msg:is(.err, .bad, .warn) { --c: var(--alerta); color: var(--m
 html.isac8 .toast-msg.ok { color: var(--bien); }
 html.isac8 .progress-bar { height: 12px; background: var(--placa); }
 html.isac8 .progress-fill { background: var(--acento); transition: width .4s steps(8); }
-html.isac8 .life-dot { width: 14px; height: 14px; background: var(--alerta); clip-path: polygon(14% 0, 43% 0, 43% 14%, 57% 14%, 57% 0, 86% 0, 86% 14%, 100% 14%, 100% 57%, 86% 57%, 86% 71%, 71% 71%, 71% 86%, 57% 86%, 57% 100%, 43% 100%, 43% 86%, 29% 86%, 29% 71%, 14% 71%, 14% 57%, 0 57%, 0 14%, 14% 14%); }
+html.isac8 .life-dot { display: inline-block; flex: none; width: 14px; height: 14px; background: var(--alerta); clip-path: polygon(14% 0, 43% 0, 43% 14%, 57% 14%, 57% 0, 86% 0, 86% 14%, 100% 14%, 100% 57%, 86% 57%, 86% 71%, 71% 71%, 71% 86%, 57% 86%, 57% 100%, 43% 100%, 43% 86%, 29% 86%, 29% 71%, 14% 71%, 14% 57%, 0 57%, 0 14%, 14% 14%); }
+html.isac8 #hud-lives { display: flex; gap: 4px; align-items: center; min-height: 1.1em; }
+html.isac8 .vidas8 { display: inline-flex; gap: 2px; vertical-align: -1px; }
+html.isac8 .vidas8 .life-dot { width: 11px; height: 11px; }
 html.isac8 .life-dot.lost { background: var(--apoyo); transform: none; }
 html.isac8 .isac-credito { color: var(--suave) !important; }
 html.isac8 #isac-aviso-apodo { background: var(--aviso-fondo) !important; color: var(--aviso) !important; border-bottom: 3px solid var(--aviso-borde) !important; }
@@ -158,3 +161,42 @@ html.isac8 [style*="background:#f1f5f9"][style*="color:#0f172a"] { background: v
 html.isac8 #play-btn { font-family: var(--pixel) !important; font-weight: 500 !important; }
 html.isac8 .tile.found-spangram { color: #1b1300; }
 html.isac8[data-pagina="rotacion"] .badge { color: var(--texto); }
+
+/* Krillion: pasos de los jugadores de 8 bits. Los que están formados se quedan quietos; los que corren (dentro de #kfx,
+   .kr o .kcorre) alternan dos dibujos de piernas */
+html.isac8 .k8a, html.isac8 .k8b { visibility: hidden; }
+html.isac8 :is(#kfx, .kcorre) .k8p { visibility: hidden; }
+html.isac8 :is(#kfx, .kcorre) .k8a { visibility: visible; animation: k8paso .32s step-end infinite; }
+html.isac8 :is(#kfx, .kcorre) .k8b { visibility: hidden; animation: k8paso .32s step-end infinite reverse; }
+@keyframes k8paso { 0% { visibility: visible; } 50% { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { html.isac8 .k8a, html.isac8 .k8b { animation: none !important; } }
+
+/* ISACBOT de 8 bits: mismo nombre de archivo, otro dibujo. Lo generan los scripts de JuegosISAC/isacbot8; con ?estilo=normal sale el sticker de antes */
+html.isac8 img[src*="ISACLOGOS/americano1.webp"] { content: url(assets/ISACBOT8/americano1.png); }
+html.isac8 img[src*="ISACLOGOS/americano2.webp"] { content: url(assets/ISACBOT8/americano2.png); }
+html.isac8 img[src*="ISACLOGOS/basket.webp"] { content: url(assets/ISACBOT8/basket.png); }
+html.isac8 img[src*="ISACLOGOS/beis.webp"] { content: url(assets/ISACBOT8/beis.png); }
+html.isac8 img[src*="ISACLOGOS/boxing.webp"] { content: url(assets/ISACBOT8/boxing.png); }
+html.isac8 img[src*="ISACLOGOS/celebracion.webp"] { content: url(assets/ISACBOT8/celebracion.png); }
+html.isac8 img[src*="ISACLOGOS/chill.webp"] { content: url(assets/ISACBOT8/chill.png); }
+html.isac8 img[src*="ISACLOGOS/criquet.webp"] { content: url(assets/ISACBOT8/criquet.png); }
+html.isac8 img[src*="ISACLOGOS/cycling.webp"] { content: url(assets/ISACBOT8/cycling.png); }
+html.isac8 img[src*="ISACLOGOS/demanos.webp"] { content: url(assets/ISACBOT8/demanos.png); }
+html.isac8 img[src*="ISACLOGOS/f1.webp"] { content: url(assets/ISACBOT8/f1.png); }
+html.isac8 img[src*="ISACLOGOS/facepalm.webp"] { content: url(assets/ISACBOT8/facepalm.png); }
+html.isac8 img[src*="ISACLOGOS/fut1.webp"] { content: url(assets/ISACBOT8/fut1.png); }
+html.isac8 img[src*="ISACLOGOS/fut2.webp"] { content: url(assets/ISACBOT8/fut2.png); }
+html.isac8 img[src*="ISACLOGOS/golf.webp"] { content: url(assets/ISACBOT8/golf.png); }
+html.isac8 img[src*="ISACLOGOS/hockey.webp"] { content: url(assets/ISACBOT8/hockey.png); }
+html.isac8 img[src*="ISACLOGOS/isacbot.webp"] { content: url(assets/ISACBOT8/isacbot.png); }
+html.isac8 img[src*="ISACLOGOS/lectura.webp"] { content: url(assets/ISACBOT8/lectura.png); }
+html.isac8 img[src*="ISACLOGOS/natacion.webp"] { content: url(assets/ISACBOT8/natacion.png); }
+html.isac8 img[src*="ISACLOGOS/pensativo.webp"] { content: url(assets/ISACBOT8/pensativo.png); }
+html.isac8 img[src*="ISACLOGOS/pingpong.webp"] { content: url(assets/ISACBOT8/pingpong.png); }
+html.isac8 img[src*="ISACLOGOS/risa.webp"] { content: url(assets/ISACBOT8/risa.png); }
+html.isac8 img[src*="ISACLOGOS/rugby.webp"] { content: url(assets/ISACBOT8/rugby.png); }
+html.isac8 img[src*="ISACLOGOS/running.webp"] { content: url(assets/ISACBOT8/running.png); }
+html.isac8 img[src*="ISACLOGOS/saluda.webp"] { content: url(assets/ISACBOT8/saluda.png); }
+html.isac8 img[src*="ISACLOGOS/tenis.webp"] { content: url(assets/ISACBOT8/tenis.png); }
+html.isac8 img[src*="ISACLOGOS/vibecodeando.webp"] { content: url(assets/ISACBOT8/vibecodeando.png); }
+html.isac8 img[src*="ISACLOGOS/volley.webp"] { content: url(assets/ISACBOT8/volley.png); }

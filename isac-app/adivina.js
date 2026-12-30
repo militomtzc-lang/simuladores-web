@@ -498,7 +498,7 @@
       if (enLibre()) return fs && fs.phase !== 'seal' ? [fs.asked.length, 'PREGUNTAS'] : null;
       if (!listoJuego()) return null;
       if (ds.done) return [dailyScore(), ds.won ? 'PTS · ' + ds.asked.length + ' preg.' : 'PERDISTE'];
-      return [liveScore(), ds.asked.length + '/' + MAX_Q + ' · ' + ds.misses.length + '✗ · ' + fmt(ds.elapsed)];
+      return [liveScore(), ds.asked.length + '/' + MAX_Q + ' · ' + '❤'.repeat(Math.max(0, MAX_MISS - ds.misses.length)) + '♡'.repeat(Math.min(MAX_MISS, ds.misses.length)) + ' · ' + fmt(ds.elapsed)];
     },
     menu: function () {
       return enLibre()

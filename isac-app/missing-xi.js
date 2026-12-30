@@ -134,7 +134,7 @@
       if (!listo()) return null;
       var t = meta().length;
       if (gameOver) return [score, 'PTS · ' + aciertos() + '/' + t];
-      return [aciertos() + '/' + t, (MAX_WRONG - wrongAttempts) + ' VIDAS · ' + fmt(timerSecs)];
+      return [aciertos() + '/' + t, '❤'.repeat(Math.max(0, MAX_WRONG - wrongAttempts)) + '♡'.repeat(Math.min(MAX_WRONG, wrongAttempts)) + ' · ' + fmt(timerSecs)];
     },
     ayuda: function () {
       var ctx = listo() ? '<p style="margin:8px 0 0;font-size:13px;color:#64748b"><b>' + APP.esc(puzzle.theme) + '</b> — ' + APP.esc(puzzle.context) + '</p>' : '';

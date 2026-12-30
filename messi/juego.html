@@ -50,10 +50,12 @@
         <h2 id="meta-nombre" class="centro"></h2>
         <p id="minimo"></p>
       </div>
+      <p id="aviso-archivo" hidden></p>
       <div id="final" hidden>
         <p id="puntos"></p>
         <h2 id="titulo-final" tabindex="-1"></h2>
         <p id="detalle-final"></p>
+        <button id="repetir" type="button" hidden>Jugar este día otra vez</button>
         <div id="ranking">
           <form id="guardar-score">
             <label class="rotulo" for="apodo">Tu apodo para el ranking</label>
@@ -66,6 +68,10 @@
           <p class="rotulo">Ranking de hoy</p>
           <ol id="lugares"></ol>
         </div>
+      </div>
+      <div id="archivo" hidden>
+        <label class="rotulo" for="otro-dia">Jugar otro día</label>
+        <select id="otro-dia"></select>
       </div>
       <ul id="reglas">
         <li>Tienes 2 minutos. Escribe con quién jugó y pásale el balón.</li>

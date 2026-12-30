@@ -5,12 +5,18 @@
   const suceso = porId("suceso");
   const tactil = matchMedia("(pointer: coarse)");
 
-  // --- El reto de hoy: lo da el servidor, con la fecha de CDMX ---
+  // --- El reto: lo da el servidor, con la fecha de CDMX. Con ?dia=N, uno pasado (archivo) ---
 
+  const pedido = /^\d{1,5}$/.test(new URLSearchParams(location.search).get("dia") ?? "")
+    ? Number(new URLSearchParams(location.search).get("dia")) : null;
   let reto;
   try {
-    reto = await Fuente.pedir("reto");
-  } catch {
+    reto = await Fuente.pedir("reto", pedido === null ? {} : { dia: pedido });
+  } catch (error) {
+    if (pedido !== null && error.definitivo) { // ese día no existe o todavía no sale
+      location.replace("juego.html");
+      return;
+    }
     Nave.cancelar();
     porId("minimo").textContent = Textos.SIN_CONEXION;
     porId("jugar").textContent = "Intentar de nuevo";
@@ -21,8 +27,12 @@
   const { dia, fecha } = reto;
   const g = Fuente.crear(reto.sistema); // la estrella es el centro
   const nombre = (jugador) => g.nombre[jugador];
-  // La clave y la forma de lo guardado las lee ../isac-progreso.js para la racha y el «jugado hoy».
-  const CLAVE = `isac_messi_v1_${fecha}`;
+  const hoy = reto.hoy ?? dia;
+  // Archivo: un día pasado se juega igual, pero no va al marcador, ni a la racha, ni al «jugado hoy».
+  const archivo = dia < hoy;
+  // La clave y la forma de lo guardado las lee ../isac-progreso.js para la racha y el «jugado hoy»;
+  // las partidas de archivo usan otra clave para que no cuenten.
+  const CLAVE = `isac_messi_${archivo ? "archivo" : "v1"}_${fecha}`;
   const CLAVE_GANADOS = "isac_messi_ganados";
 
   // --- Memoria del navegador: si no está disponible, el juego sigue sin guardar ---
@@ -49,7 +59,7 @@
       const gente = partida.ruta.map((id) => ({ id, nombre: g.nombre[id], club: g.club[id], distancia: g.distancia[id] }));
       const { fin } = partida;
       const texto = JSON.stringify({ done: Boolean(fin), score: fin ? fin.puntos : null, enviado, partida, gente });
-      localStorage.setItem(CLAVE_GANADOS, JSON.stringify(ganados));
+      if (!archivo) localStorage.setItem(CLAVE_GANADOS, JSON.stringify(ganados));
       localStorage.setItem(CLAVE, texto);
       ultimo = texto;
     } catch { /* sin memoria no hay racha, pero se puede jugar */ }
@@ -151,6 +161,10 @@
     porId("regresar").hidden = !jugando;
     porId("regresar").disabled = partida.ruta.length === 1;
     porId("copiar").hidden = !fin;
+    porId("archivo").hidden = jugando || hoy === 0;
+    porId("aviso-archivo").hidden = !archivo || jugando;
+    porId("repetir").hidden = !archivo || !fin;
+    porId("ranking").hidden = archivo;
     // Los clubes solo se muestran del jugador de inicio, mientras tiene el balón.
     porId("carrera").hidden = Boolean(fin) || partida.ruta.length > 1;
     porId("rotulo-clubes").textContent =
@@ -170,7 +184,7 @@
 
   function mostrarFinal() {
     const { gano, puntos, restante } = partida.fin;
-    const racha = Juego.racha(ganados, dia);
+    const racha = archivo ? 0 : Juego.racha(ganados, dia);
     const pases = Juego.pases(partida);
     porId("puntos").textContent = String(puntos);
     porId("titulo-final").textContent = gano ? `¡Llegaste a ${nombre(partida.meta)}!` : "Se acabó el tiempo";
@@ -178,7 +192,7 @@
       gano && `${pases} ${pases === 1 ? "pase" : "pases"}, el mínimo era ${partida.minimo}`,
       gano && `te sobraron ${Math.floor(restante)} s`,
       racha > 1 && `racha de ${racha} días`,
-      "mañana hay otro reto",
+      archivo ? "partida de archivo, no cuenta para el marcador" : "mañana hay otro reto",
     ].filter(Boolean).join(" · ");
     if (gano) mostrarJugada(partida.pasos, "Tu jugada");
     else {
@@ -188,7 +202,7 @@
         mostrarJugada(pasos, "Se podía llegar así");
       }).catch(() => {}); // sin conexión no se ve la solución, pero sí el resultado
     }
-    ranking.mostrar();
+    if (!archivo) ranking.mostrar();
   }
 
   function mostrarJugada(pasos, rotulo) {
@@ -203,7 +217,7 @@
     partida = nueva;
     if (termina) {
       clearInterval(tictac);
-      if (nueva.fin.gano && !ganados.includes(nueva.dia)) ganados = [...ganados, nueva.dia];
+      if (!archivo && nueva.fin.gano && !ganados.includes(nueva.dia)) ganados = [...ganados, nueva.dia];
       combo.cerrar();
       busqueda.blur();
     }
@@ -308,7 +322,7 @@
   });
 
   porId("copiar").addEventListener("click", async () => {
-    const texto = Juego.compartir(partida, Juego.racha(ganados, dia));
+    const texto = Juego.compartir(partida, archivo ? 0 : Juego.racha(ganados, dia));
     const listo = await copiar(texto);
     porId("copiar").textContent = listo ? "¡Copiado!" : "No se pudo copiar";
     anunciar(porId("copiar").textContent);
@@ -332,7 +346,7 @@
   }
 
   // Si la página quedó abierta desde ayer y no se está jugando, carga el reto nuevo.
-  const yaEsOtroDia = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" }) !== fecha;
+  const yaEsOtroDia = () => !archivo && new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" }) !== fecha;
   document.addEventListener("visibilitychange", () => {
     const jugando = partida.empezo !== null && !partida.fin;
     if (!document.hidden && !jugando && yaEsOtroDia()) location.reload();
@@ -348,6 +362,30 @@
     }),
     enviado: () => enviado,
     alEnviar: () => { enviado = true; guardar(); },
+  });
+
+  // --- Archivo: elegir otro día ---
+
+  const fechaDe = (n) => new Date(Date.parse(fecha) + (n - dia) * 86400000)
+    .toLocaleDateString("es-MX", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  porId("otro-dia").replaceChildren(...Array.from({ length: hoy + 1 }, (_, i) => {
+    const n = hoy - i;
+    const opcion = crearElemento("option", "", `#${n + 1} · ${n === hoy ? "hoy" : fechaDe(n)}`);
+    opcion.value = String(n);
+    opcion.selected = n === dia;
+    return opcion;
+  }));
+  porId("otro-dia").addEventListener("change", ({ target }) => {
+    location.href = Number(target.value) === hoy ? "juego.html" : `juego.html?dia=${target.value}`;
+  });
+  if (archivo) {
+    const alDeHoy = crearElemento("a", "", "Ir al de hoy");
+    alDeHoy.href = "juego.html";
+    porId("aviso-archivo").replaceChildren(`Reto del ${fechaDe(dia)}: no cuenta para el marcador ni la racha. `, alDeHoy);
+  }
+  porId("repetir").addEventListener("click", () => {
+    try { localStorage.removeItem(CLAVE); } catch { /* sin memoria */ }
+    location.reload();
   });
 
   // --- Inicio ---

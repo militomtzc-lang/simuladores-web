@@ -254,6 +254,27 @@ button:disabled { opacity: 0.45; cursor: default; }
 #final h2 { margin-top: 10px; }
 #titulo-final:focus-visible { outline: 0; }
 #detalle-final { margin-top: 6px; color: var(--suave); }
+/* Archivo: jugar días pasados, sin marcador ni racha */
+#archivo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 var(--borde); }
+#archivo[hidden] { display: none; }
+#otro-dia {
+  --marco: var(--apoyo);
+  flex: 1 1 170px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--noche);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px;
+  box-shadow:
+    0 calc(-1 * var(--borde)) var(--marco), 0 var(--borde) var(--marco),
+    calc(-1 * var(--borde)) 0 var(--marco), var(--borde) 0 var(--marco);
+}
+#aviso-archivo { color: var(--sol); font-size: 14px; }
+#aviso-archivo a { color: var(--acento); }
+#repetir { margin: 14px var(--borde) 0; padding: 0 14px; }
 /* Mientras no se llega a la estrella, la ruta no termina en el sol. */
 #pasos.abierta li:last-child { min-height: 0; background: none; }
 #pasos.abierta li:last-child::after { content: none; }

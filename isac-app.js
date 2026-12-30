@@ -365,12 +365,22 @@
     return deporteStatus ? (DEPORTES[deporteStatus] || deporteStatus) : '';
   }
   function poner(n, txt) { if (n.textContent !== txt) n.textContent = txt; }
+  /* las vidas llegan como ❤ y ♡; en el estilo de 8 bits se dibujan con el mismo corazón que usan los demás juegos */
+  function ponerVidas(n, txt) {
+    if (!/[❤♡]/.test(txt) || !document.documentElement.classList.contains('isac8')) { delete n.dataset.v; poner(n, txt); return; }
+    if (n.dataset.v === txt) return;
+    n.dataset.v = txt;
+    n.innerHTML = esc(txt).replace(/[❤♡]+/g, function (v) {
+      var q = v.split('❤').length - 1;
+      return '<span class="vidas8" role="img" aria-label="' + q + (q === 1 ? ' vida' : ' vidas') + '">' + v.replace(/❤/g, '<i class="life-dot"></i>').replace(/♡/g, '<i class="life-dot lost"></i>') + '</span>';
+    });
+  }
   function tick() {
     if (!cfg) return;
     try {
       poner(titS, deporte());
       var c = cfg.contador ? cfg.contador() : null;
-      poner(contB, c ? String(c[0]) : ''); poner(contS, c ? String(c[1] || '') : '');
+      poner(contB, c ? String(c[0]) : ''); ponerVidas(contS, c ? String(c[1] || '') : '');
       var img = document.getElementById(idDe('bot', 'isacbot-img'));
       if (img && !img.hidden && img.getAttribute('src')) { if (bot.getAttribute('src') !== img.src) bot.src = img.src; bot.hidden = false; }
       var arch = cfg.esArchivo && cfg.esArchivo(), txt = '', key;

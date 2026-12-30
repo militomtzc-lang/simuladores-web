@@ -206,6 +206,15 @@
       });
     });
   }
+  /* vidas de Higher or Lower en computadora: los mismos corazones de pixel que los demás juegos (en la app de celular los pone isac-app.js) */
+  function vidas() {
+    vigilar(document.getElementById('hud-lives'), function () {
+      var n = document.getElementById('hud-lives'), v = n.textContent;
+      if (!/^[❤♡]+$/.test(v)) return;
+      n.setAttribute('role', 'img'); n.setAttribute('aria-label', (v.split('❤').length - 1) + ' de ' + v.length + ' vidas');
+      n.innerHTML = v.replace(/❤/g, '<i class="life-dot"></i>').replace(/♡/g, '<i class="life-dot lost"></i>');
+    });
+  }
   function grid() {
     vigilar(document.getElementById('grid'), function () {
       document.querySelectorAll('.cell.ok').forEach(function (c) {
@@ -252,7 +261,7 @@
 
   function iniciar() {
     document.querySelectorAll('style').forEach(traducir);
-    [botones, titulo, missingXI, higherLower, grid, scoreGuesser].concat(root.dataset.pagina === 'hub' ? [hub] : [])
+    [botones, titulo, missingXI, higherLower, vidas, grid, scoreGuesser].concat(root.dataset.pagina === 'hub' ? [hub] : [])
       .forEach(function (f) { try { f(); } catch (e) { console.warn('[isac-8bits]', e); } });
     root.classList.remove('isac8-cargando');
   }

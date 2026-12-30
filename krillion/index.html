@@ -293,7 +293,141 @@ window.isacNombres = (() => {
    API; entre más nicho la respuesta (tier), más grande el efecto. Solo decoran: no tocan el estado ni el puntaje. */
 (function () {
   const NS = 'http://www.w3.org/2000/svg';
-  const TXT = (x, y, t, o = {}) => `<text x="${x}" y="${y}" fill="${o.fill || '#fff'}" font-family="${o.font || 'Sora, sans-serif'}" font-size="${o.size || 16}" font-weight="${o.w || 800}" text-anchor="${o.anchor || 'middle'}"${o.op ? ` fill-opacity="${o.op}"` : ''}${o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.sw || 4}" paint-order="stroke"` : ''}${o.extra || ''}>${t}<\/text>`;
+  const TXT = (x, y, t, o = {}) => OCHO() ? PX.letrero(t, x, y, o.size || 16, o.fill || '#fff', o.stroke ? undefined : null, o.anchor) : `<text x="${x}" y="${y}" fill="${o.fill || '#fff'}" font-family="${o.font || 'Sora, sans-serif'}" font-size="${o.size || 16}" font-weight="${o.w || 800}" text-anchor="${o.anchor || 'middle'}"${o.op ? ` fill-opacity="${o.op}"` : ''}${o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.sw || 4}" paint-order="stroke"` : ''}${o.extra || ''}>${t}<\/text>`;
+  // =====================================================================================================
+  // 8 BITS (2026-12-30, pedido de Emilio): con el estilo de pixeles (html.isac8) cada cancha, jugador, balón y efecto se
+  // dibuja con estas piezas. 1 pixel del dibujo = 2 unidades del SVG. Solo cambia el dibujo: medidas, cámara, reglas y
+  // coreografías son las mismas, y con ?estilo=normal se ve el diseño de antes.
+  // =====================================================================================================
+  const OCHO = () => document.documentElement.classList.contains('isac8');
+  const PX = (() => {
+    const U = 2, memo = {};
+    // letra de 3 x 5: cada letra son 5 filas de 3 bits
+    const ABC = { A: '25755', B: '65656', C: '34443', D: '65556', E: '74647', F: '74644', G: '34553', H: '55755', I: '72227', J: '11152', K: '55655', L: '44447', O: '75557', P: '65644', Q: '25563', R: '65655', S: '34216', T: '72222', U: '55557', V: '55552', X: '55255', Y: '55222', Z: '71247',
+      0: '75557', 1: '26227', 2: '61247', 3: '61216', 4: '55711', 5: '74616', 6: '34757', 7: '71122', 8: '75757', 9: '75716', '+': '02720', '-': '00700', '.': '00002', '!': '22202', '~': '70655', '#': '57575', ':': '02020', '/': '11244', '▲': '02770', '▼': '07720' };
+    // las anchas van en filas de puntos; `glifo` da cualquier letra como 5 filas de X y espacios
+    const ANCHA = { M: ['X...X', 'XX.XX', 'X.X.X', 'X...X', 'X...X'], W: ['X...X', 'X...X', 'X.X.X', 'XX.XX', 'X...X'], N: ['X..X', 'XX.X', 'X.XX', 'X..X', 'X..X'], '~': ['.XX.', 'X..X', 'XX.X', 'X.XX', 'X..X'] };
+    const glifo = ch => ANCHA[ch] || [...(ABC[ch] || '00000')].map(b => [4, 2, 1].map(m => (+b & m ? 'X' : '.')).join(''));
+    const limpia = t => String(t).toUpperCase().replace(/Ñ/g, '~').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/✕/g, 'X').replace(/−/g, '-').replace(/[^A-Z0-9+\-.!~▲▼#:/ ]/g, '').trim();
+    const ancho = (t, k = 1) => [...limpia(t)].reduce((a, ch) => a + (glifo(ch)[0].length + 1) * k, -k);
+    // pincel: todo en unidades del SVG, ajustado a la cuadrícula de 2
+    function lienzo(w, h, x0 = 0, y0 = 0) {
+      const c = document.createElement('canvas'); c.width = w / U; c.height = h / U;
+      const g = c.getContext('2d'), n = v => Math.round(v / U);
+      const p = {
+        c, r(x, y, a, b, col) { g.fillStyle = col; const X = n(x - x0), Y = n(y - y0); g.fillRect(X, Y, Math.max(1, n(x - x0 + a) - X), Math.max(1, n(y - y0 + b) - Y)); },
+        // línea recta de cuadritos con grosor g0
+        l(x1, y1, x2, y2, g0, col) { const k = Math.max(1, Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) / U)); for (let i = 0; i <= k; i++) p.r(x1 + (x2 - x1) * i / k - g0 / 2, y1 + (y2 - y1) * i / k - g0 / 2, g0, g0, col); },
+        // arco de círculo o elipse (grados), hecho de cuadritos
+        o(cx, cy, rx, g0, col, a0 = 0, a1 = 360, ry = rx) { const k = Math.ceil(Math.max(rx, ry) * Math.PI * (a1 - a0) / 360 / U * 2); for (let i = 0; i <= k; i++) { const a = (a0 + (a1 - a0) * i / k) * Math.PI / 180; p.r(cx + Math.cos(a) * rx - g0 / 2, cy + Math.sin(a) * ry - g0 / 2, g0, g0, col); } },
+        d(cx, cy, r, col, ry = r) { for (let y = -ry; y < ry; y += U) { const w0 = r * Math.sqrt(Math.max(0, 1 - ((y + U / 2) / ry) ** 2)); if (w0 > 0) p.r(cx - w0, cy + y, w0 * 2, U, col); } },
+        // polígono relleno por renglones
+        f(pts, col) { const ys = pts.map(q => q[1]), a = Math.min(...ys), b = Math.max(...ys); for (let y = a; y < b; y += U) { const xs = []; pts.forEach((q, i) => { const s = pts[(i + 1) % pts.length], m = y + U / 2; if ((q[1] <= m) !== (s[1] <= m)) xs.push(q[0] + (m - q[1]) * (s[0] - q[0]) / (s[1] - q[1])); }); xs.sort((u, v) => u - v); for (let i = 0; i + 1 < xs.length; i += 2) p.r(xs[i], y, xs[i + 1] - xs[i], U, col); } },
+        t(cx, y, t, k, col, sombra) { t = limpia(t); const e = k * U, x0t = cx - ancho(t, e) / 2; [[U, sombra], [0, col]].forEach(([d, c1]) => { if (!c1) return; let x = x0t; for (const ch of t) { const g1 = glifo(ch); g1.forEach((f, j) => [...f].forEach((q, i) => { if (q === 'X') p.r(x + i * e + d, y + j * e + d, e, e, c1); })); x += (g1[0].length + 1) * e; } }); },
+        // motas repartidas siempre igual (pasto, duela, hielo)
+        m(x, y, w, h, cuantas, cols, dib) { let s = 7919; const az = () => (s = (s * 48271) % 2147483647) / 2147483647; for (let i = 0; i < cuantas; i++) { const a = x + az() * w, b = y + az() * h, col = cols[Math.floor(az() * cols.length)]; dib ? dib(a, b, col) : p.r(a, b, U, U, col); } }
+      };
+      return p;
+    }
+    const mata = p => (x, y, c) => { p.r(x, y, 2, 4, c); p.r(x + 4, y + 2, 2, 4, c); p.r(x - 4, y + 2, 2, 4, c); };
+    const IMG = (url, x, y, w, h, mas = '') => `<image href="${url}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" style="image-rendering:pixelated"${mas}/>`;
+    // fondo: se pinta una vez y se guarda
+    function fondo(id, w, h, pinta, x0 = 0, y0 = 0) {
+      if (!memo[id]) { const p = lienzo(w, h, x0, y0); pinta(p); memo[id] = p.c.toDataURL(); }
+      return IMG(memo[id], x0, y0, w, h);
+    }
+    // dibujo a partir de filas de letras, con borde oscuro de un pixel
+    function sprite(id, filas, col, borde = '#0b1512') {
+      if (memo[id]) return memo[id];
+      const w = Math.max(...filas.map(f => f.length)), h = filas.length, c = document.createElement('canvas');
+      c.width = w + 2; c.height = h + 2;
+      const g = c.getContext('2d'), en = (x, y) => { const k = (filas[y] || '')[x]; return k && k !== '.' ? k : null; };
+      for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+        const k = en(x, y), q = k ? col[k] || '#f0f' : borde && (en(x - 1, y) || en(x + 1, y) || en(x, y - 1) || en(x, y + 1)) ? borde : null;
+        if (q) { g.fillStyle = q; g.fillRect(x + 1, y + 1, 1, 1); }
+      }
+      return (memo[id] = { url: c.toDataURL(), w: (w + 2) * U, h: (h + 2) * U });
+    }
+    const pon = (s, cx, cy, mas) => IMG(s.url, cx - s.w / 2, cy - s.h / 2, s.w, s.h, mas);
+    // ---- jugadores: cabeza + torso + piernas (parado y dos pasos de carrera), viendo a la derecha ----
+    const CABEZA = {
+      pelo: ['....HHHHHH....', '...HHHHHHHH...', '...HHHSSSSS...', '...HSSSSESE...', '...SSSSSSSS...', '....SSSSSS....'],
+      cinta: ['....HHHHHH....', '...HHHHHHHH...', '...UUUUUUUU...', '...HSSSSESE...', '...SSSSSSSS...', '....SSSSSS....'],
+      nfl: ['....QQqQQQ....', '...QQQqQQQQ...', '...QQQqQQQQ...', '...QQQSSESYY..', '...QQQSSSSYY..', '....QQQYYYY...'],
+      mlb: ['....QQQQQ.....', '...QQQQQQQ....', '...QQQQQQQKKK.', '...HHSSSESE...', '...SSSSSSSS...', '....SSSSSS....'],
+      nhl: ['....QQQQQQ....', '...QQQQQQQQ...', '...QQQQVVVVV..', '...KQSSVVVVV..', '...KSSSSSSS...', '....SSSSSS....'],
+      careta: ['....QQQQQQ....', '...QQQQQQQQ...', '...QQWWWWWWW..', '...QWWYYYYYW..', '...QWWYYYYYW..', '....WWWWWWW...']
+    };
+    const TORSO = {
+      fut: ['...TTTTTTTT...', '..TTTTTTTTTT..', '..SSTTTTTTSS..', '..SSTTTTTTSS..', '..S.TTTTTT.S..', '....PPPPPP....'],
+      nfl: ['..TTTTTTTTTT..', '.TTTTTTTTTTTT.', '.UUTTTTTTTTUU.', '.SSTTTTTTTTSS.', '.GG.TTTTTT.GG.', '....PPPPPP....'],
+      nba: ['...STTTTTTS...', '..SSTTTTTTSS..', '..SSUUUUUUSS..', '..SSTTTTTTSS..', '..S.TTTTTT.S..', '...PPPPPPPP...'],
+      mlb: ['...TTTTTTTT...', '..TTTTTTTTTT..', '..UUTTTTTTUU..', '..SSTTTTTTSS..', '..S.TTTTTTMMM.', '....KKKKKKMMM.'],
+      mlbat: ['...TTTTTTTT.M.', '..TTTTTTTTTTM.', '..UUTTTTTTUUM.', '..SSSSTTTSSSS.', '..S.TTTTTT.M..', '....KKKKKK....'],
+      nhl: ['..TTTTTTTTTT..', '.TTTTTTTTTTTT.', '.UUTTTTTTTTUU.', '.TTTTTTTTTTTT.', '.GGUUUUUUUUGG.', '....PPPPPP....'],
+      brazos: ['.GSTTTTTTTTSG.', '.GSTTTTTTTTSG.', '...TTTTTTTT...', '....TTTTTT....', '....TTTTTT....', '....PPPPPP....']
+    };
+    const PIERNAS = {
+      corto: [['....PPPPPP....', '....SS..SS....', '....CC..CC....', '....CC..CC....', '....BBB.BBB...'], ['....PPPPPPP...', '...SSS..SSS...', '..CCS....CC...', '.BCC.....CC...', '.BB......BBB..'], ['....PPPPPP....', '.....SSSS.....', '....CCSCC.....', '...BBC.CC.....', '.......BBB....']],
+      largo: [['....PPPPPP....', '....PP..PP....', '....CC..CC....', '....CC..CC....', '....BBB.BBB...'], ['....PPPPPPP...', '...PPP..PPP...', '..CCP....PC...', '.BCC.....CC...', '.BB......BBB..'], ['....PPPPPP....', '.....PPPP.....', '....CCPCC.....', '...BBC.CC.....', '.......BBB....']],
+      patin: [['....PPPPPP....', '....PP..PP....', '....CC..CC....', '....BBB.BBB...', '...YYYYYYYYY..'], ['....PPPPPPP...', '...PPP..PPP...', '..CCC....CC...', '.BBC.....BBB..', '.YY.....YYYY..'], ['....PPPPPP....', '.....PPPP.....', '....CC.CC.....', '...BB..BBB....', '...YY.YYYY....']],
+      portero: [['..WWWPPPPWWW..', '..WWWW..WWWW..', '..WUWW..WWUW..', '..WWWW..WWWW..', '..YYYY..YYYY..']]
+    };
+    const PIELES = ['#f0c39c', '#e0a878', '#c4895c', '#94603d', '#6b432c'], CABELLO = ['#221a18', '#3d2a20', '#5a3825', '#221a18', '#8a5a34'];
+    // sport -> piezas; equipo: T camiseta, U segundo color, P pantalón, C calceta, Q casco o gorra, q franja
+    const TIPO = { fut: ['pelo', 'fut', 'corto'], nfl: ['nfl', 'nfl', 'largo'], nba: ['cinta', 'nba', 'corto'], mlb: ['mlb', 'mlb', 'largo'], bat: ['nhl', 'mlbat', 'largo'], corre: ['nhl', 'fut', 'largo'], nhl: ['nhl', 'nhl', 'patin'], pista: ['pelo', 'nba', 'corto'], portero: ['pelo', 'brazos', 'corto'], guardameta: ['careta', 'nhl', 'portero'], juez: ['pelo', 'fut', 'largo'], juezbrazo: ['pelo', 'brazos', 'largo'] };
+    const ISAC = { T: '#0b8a5c', U: '#f4f7f5', P: '#f4f7f5', C: '#0b8a5c', Q: '#0b8a5c', q: '#f4f7f5', G: '#f4f7f5' };
+    const rival = c => ({ T: c, U: '#1b1e24', P: '#24262b', C: c, Q: c, q: '#24262b', G: '#24262b' });
+    const JUEZ = { T: '#f4f7f5', U: '#24262b', P: '#24262b', C: '#24262b', Q: '#24262b', q: '#24262b', G: '#f0c39c' };
+    function jugador(tipo, eq, num, o = {}) {
+      const izq = o.izq, n = Math.abs(+num || 0), col = { S: PIELES[(n * 7) % 5], H: CABELLO[(n * 3) % 5], E: '#15100f', K: '#1b1e24', W: '#f4f7f5', B: tipo === 'fut' || tipo === 'pista' || tipo === 'nba' ? '#f4f7f5' : '#24262b', Y: '#b9c4cb', V: '#8fd3f5', M: '#c08a4e', ...eq };
+      if (tipo === 'bat' || tipo === 'corre') col.V = col.Q;
+      const [c, t, p] = TIPO[tipo], id = `${tipo}|${eq.T}|${n}|${izq ? 1 : 0}|`;
+      const arma = k => { let f = CABEZA[c].concat(TORSO[t].map((l, i) => (eq === JUEZ && i < 5 ? l.replace(/T/g, (z, j) => (j % 2 ? 'U' : 'T')) : l)), PIERNAS[p][k] || PIERNAS[p][0]);
+        // el stick de hockey cruza el cuerpo y llega al hielo por delante
+        if (tipo === 'nhl' && !o.sin) f = f.map((l, y) => { const x = y - 1; let r = (l + '......').split(''); if (y >= 10 && y <= 15) r[x] = 'M'; if (y === 16) { r[15] = r[16] = r[17] = r[18] = 'K'; } return r.join(''); });
+        if (izq) { const w = Math.max(...f.map(l => l.length)); f = f.map(l => l.padEnd(w, '.').split('').reverse().join('')); }
+        return sprite(id + k, f, col); };
+      const dibuja = (k, cl) => { const s = arma(k), dx = tipo === 'nhl' && !o.sin ? (izq ? -6 : 6) : 0; return IMG(s.url, dx - s.w / 2, 11 - s.h, s.w, s.h, ` class="${cl}"`); };
+      const quieto = p === 'portero' || o.quieto;
+      let h = `<path d="M -12 6 H 12 V 12 H -12 Z M -16 8 H 16 V 10 H -16 Z" fill="#0b1512" fill-opacity="0.35"/>` + dibuja(0, quieto ? 'k8' : 'k8 k8p');
+      if (!quieto) h += dibuja(1, 'k8 k8a') + dibuja(2, 'k8 k8b');
+      if (num !== '' && num != null) h += rotulo(num, 0, -39);
+      const e = { nba: 1.5, mlb: 1.4, bat: 1.4, corre: 1.4 }[tipo];
+      return e ? `<g transform="scale(${e})">${h}<\/g>` : h;
+    }
+    // número o letrero chico con borde oscuro (centrado en cx, y = arriba)
+    function rotulo(t, cx, y, col = '#ffffff', k = 1) {
+      t = limpia(t); const id = `r|${t}|${col}|${k}`;
+      if (!memo[id]) { const f = Array.from({ length: 5 * k }, (_, j) => [...t].map(ch => glifo(ch)[Math.floor(j / k)].replace(/./g, q => q.repeat(k))).join('.'.repeat(k))); sprite(id, f, { X: col }); }
+      const s = memo[id]; return IMG(s.url, cx - s.w / 2, y, s.w, s.h);
+    }
+    // texto de pixeles del tamaño que se pida (y = línea de base, como en <text>); sin borde si borde = null
+    function letrero(t, x, y, size, col = '#ffffff', borde, ancla = 'middle') {
+      t = limpia(t); if (!t) return '';
+      const id = `l|${t}|${col}|${borde}`;
+      const f = Array.from({ length: 10 }, (_, j) => [...t].map(ch => glifo(ch)[j >> 1].replace(/./g, q => q + q)).join('..'));
+      const s = sprite(id, f, { X: col }, borde), h = size * 0.74, e = h / 10, w = (f[0].length + 2) * e;
+      return IMG(s.url, (ancla === 'start' ? x : ancla === 'end' ? x - w : x - w / 2).toFixed(1), (y - h - e).toFixed(1), w.toFixed(1), (12 * e).toFixed(1));
+    }
+    const PIEZAS = {
+      nfl: [['..MM..', '.MMMM.', 'MMWWMM', 'MMMMMM', 'MMWWMM', 'MMMMMM', 'MMWWMM', '.MMMM.', '..MM..'], { M: '#9a5a32', W: '#ffffff' }],
+      fut: [['..WWWW..', '.WWKKWW.', 'WWWKKWWW', 'KWWWWWWK', 'KWKWWKWK', 'WWKWWKWW', '.WWWWWW.', '..WKKW..'], { W: '#ffffff', K: '#24262b' }],
+      nba: [['..OOoO..', '.OOOoOO.', 'OOOOoOOO', 'oooooooo', 'OOOoOOOO', 'OOOoOOOO', '.OOoOOO.', '..OoOO..'], { O: '#ee8230', o: '#7a3512' }],
+      mlb: [['.WWW.', 'RWWWR', 'WWWWW', 'RWWWR', '.WWW.'], { W: '#ffffff', R: '#dc2626' }],
+      nhl: [['.NNNNNN.', 'NnnnnnnN', 'NNNNNNNN', '.NNNNNN.'], { N: '#15181f', n: '#4b5563' }],
+      marca: [['.WWWW.', 'WWWWWW', 'WWWWWW', 'WWWWWW', 'WWWWWW', '.WWWW.'], { W: '#ffffff' }]
+    };
+    const pieza = (n, cx = 0, cy = 0) => pon(sprite('p|' + n, PIEZAS[n][0], PIEZAS[n][1], n === 'nhl' ? '#e8f1f6' : undefined), cx, cy);
+    // marca cuadrada de color con texto (tiros, batazos, inicios de jugada)
+    const marca = (cx, cy, r, c, t, ct = '#ffffff') => { const s = r - 4; return `<path d="M ${cx - s} ${cy - r} H ${cx + s} V ${cy - s} H ${cx + r} V ${cy + s} H ${cx + s} V ${cy + r} H ${cx - s} V ${cy + s} H ${cx - r} V ${cy - s} H ${cx - s} Z" fill="${c}" stroke="#0b1512" stroke-width="2" shape-rendering="crispEdges"/>` + (t != null && t !== '' ? rotulo(t, cx, cy - 7, ct) : ''); };
+    // auto de F1 visto desde arriba, con la nariz hacia arriba
+    const AUTO = ['...aaaaaaaaaa...', '...aaaaaaaaaa...', '.......cc.......', '.......cc.......', '.KKK..cccc..KKK.', '.KkKyycccyyyKkK.', '.KKK..cccc..KKK.', '.KKK..cccc..KKK.', '......cccc......', '.....cccccc.....', '....ccaKKacc....', '...cccKhhKccc...', '...cccKhhKccc...', '...ccccKKcccc...', '...cdccaaccdc...', '...cdccaaccdc...', '....dccaaccd....', 'KKKK.ccaacc.KKKK', 'KkkKyccaaccyKkkK', 'KKKK.ccaacc.KKKK', 'KKKK..cccc..KKKK', '..aaaaaaaaaaaa..', '..aaaaaaaaaaaa..', '..a..........a..'];
+    const auto = (c, a, l) => pon(sprite('f1|' + c + a, AUTO, { c, a, K: '#15181f', k: '#4b5563', y: '#9aa5ad', h: a, d: '#0b1512' }), 0, -2) + (l ? rotulo(l, 0, 28) : '');
+    // los de más abajo tapan a los de más arriba (como en una cancha vista en picada)
+    const porY = s => (OCHO() ? s.split(/(?=<g transform="translate\()/).sort((a, b) => (+/translate\(\S+ ([-\d.]+)/.exec(a)[1]) - (+/translate\(\S+ ([-\d.]+)/.exec(b)[1])).join('') : s);
+    return { U, lienzo, mata, fondo, sprite, pon, jugador, rotulo, letrero, pieza, marca, auto, porY, ISAC, rival, JUEZ, IMG, ancho };
+  })();
   const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // MODO DEVELOPERS (2026-12-07): krillion/?dev=1 deja jugar los días por venir (los que ya están en el HTML) y
@@ -366,7 +500,7 @@ window.isacNombres = (() => {
       for (let i = 0; i < n; i++) {
         const g = FX.node(L, 'g', { transform: `translate(${x} ${y})` });
         const a = (Math.PI * 2 * i) / n + rnd(-0.3, 0.3), d = power * rnd(0.55, 1.15);
-        const shape = o.shape === 'rect' || (o.shape === 'mix' && i % 2)
+        const shape = OCHO() ? (z => FX.node(g, 'rect', { x: -z / 2, y: -z / 2, width: z, height: z, fill: cs[i % cs.length] }))(o.big ? 4 + (i % 3) * 4 : 4 + (i % 2) * 2) : o.shape === 'rect' || (o.shape === 'mix' && i % 2)
           ? FX.node(g, 'rect', { x: -3, y: -6, width: 6, height: 12, rx: 1.5, fill: cs[i % cs.length] })
           : FX.node(g, 'circle', { r: rnd(2.5, o.big ? 7 : 5), fill: cs[i % cs.length] });
         const gy = o.gravity || 0;
@@ -383,13 +517,14 @@ window.isacNombres = (() => {
     ring(svg, x, y, color, r1 = 60, o = {}) {
       if (reduceMotion()) return;
       const c = FX.node(FX.layer(svg), 'circle', { cx: x, cy: y, r: r1, fill: 'none', stroke: color, 'stroke-width': o.w || 6 });
+      if (OCHO()) { c.setAttribute('stroke-dasharray', `${(r1 * Math.PI / 12).toFixed(1)}`); c.setAttribute('shape-rendering', 'crispEdges'); c.setAttribute('stroke-width', 8); }
       c.style.transformBox = 'fill-box'; c.style.transformOrigin = 'center';
       FX.play(c, [{ transform: 'scale(0.1)', opacity: 0.95 }, { transform: 'scale(1)', opacity: 0 }], { duration: o.dur || 700, delay: o.delay || 0 });
     },
     // texto que sube y se desvanece (p. ej. "+15 yd")
     float(svg, x, y, text, color = '#ffffff', size = 30, o = {}) {
-      const t = FX.node(FX.layer(svg), 'text', { x, y, fill: color, 'font-family': 'Darker Grotesque, sans-serif', 'font-size': size, 'font-weight': 800, 'text-anchor': 'middle', stroke: '#0f172a', 'stroke-width': Math.max(4, size / 6), 'paint-order': 'stroke' });
-      t.textContent = text;
+      const t = OCHO() ? FX.node(FX.layer(svg), 'g', {}, PX.letrero(text, x, y, size, color)) : FX.node(FX.layer(svg), 'text', { x, y, fill: color, 'font-family': 'Darker Grotesque, sans-serif', 'font-size': size, 'font-weight': 800, 'text-anchor': 'middle', stroke: '#0f172a', 'stroke-width': Math.max(4, size / 6), 'paint-order': 'stroke' });
+      if (!OCHO()) t.textContent = text;
       if (reduceMotion()) { setTimeout(() => t.remove(), 1400); hold(1400); return; }
       t.style.transformBox = 'fill-box'; t.style.transformOrigin = 'center';
       FX.play(t, [
@@ -404,7 +539,7 @@ window.isacNombres = (() => {
       if (reduceMotion()) return;
       const L = FX.layer(svg), cs = o.colors || ['#fde047', '#86efac', '#7dd3fc', '#fb923c', '#e879f9', '#ffffff'];
       for (let i = 0; i < n; i++) {
-        const px = x + rnd(-w / 2, w / 2), r = FX.node(L, 'rect', { x: px, y: y + rnd(-40, 10), width: rnd(5, 9), height: rnd(9, 15), rx: 2, fill: cs[i % cs.length] });
+        const px = x + rnd(-w / 2, w / 2), r = FX.node(L, 'rect', { x: px, y: y + rnd(-40, 10), width: rnd(5, 9), height: rnd(9, 15), rx: OCHO() ? 0 : 2, fill: cs[i % cs.length] });
         r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center';
         FX.play(r, [
           { transform: 'translate(0px, -20px) rotate(0deg)', opacity: 0 },
@@ -430,7 +565,7 @@ window.isacNombres = (() => {
     streak(svg, x, y, ang, color) {
       if (reduceMotion()) return;
       const l = 26, dx = Math.cos(ang) * l, dy = Math.sin(ang) * l;
-      const n = FX.node(FX.layer(svg), 'line', { x1: x, y1: y, x2: (x - dx).toFixed(1), y2: (y - dy).toFixed(1), stroke: color, 'stroke-width': 5, 'stroke-linecap': 'round' });
+      const n = FX.node(FX.layer(svg), 'line', { x1: x, y1: y, x2: (x - dx).toFixed(1), y2: (y - dy).toFixed(1), stroke: color, 'stroke-width': 5, 'stroke-linecap': OCHO() ? 'butt' : 'round', 'stroke-dasharray': OCHO() ? '6 4' : 'none' });
       FX.play(n, [{ opacity: 0.85 }, { opacity: 0 }], { duration: 380, easing: 'linear' });
     }
   };
@@ -450,7 +585,7 @@ window.isacNombres = (() => {
     let shadow = null;
     if (opts.arc) {
       shadow = document.createElementNS(NS, 'ellipse');
-      shadow.setAttribute('rx', 11); shadow.setAttribute('ry', 5); shadow.setAttribute('fill', '#0f172a');
+      shadow.setAttribute('rx', 11); shadow.setAttribute('ry', 5); shadow.setAttribute('fill', '#0f172a'); if (OCHO()) shadow.setAttribute('shape-rendering', 'crispEdges');
       ball.parentNode.insertBefore(shadow, ball);
     }
     const trail = opts.trail && !path.getAttribute('stroke-dasharray');
@@ -480,7 +615,7 @@ window.isacNombres = (() => {
     };
     const finish = () => {
       if (shadow) shadow.remove();
-      if (trail) { path.removeAttribute('stroke-dasharray'); path.removeAttribute('stroke-dashoffset'); }
+      if (trail) { path.removeAttribute('stroke-dasharray'); path.removeAttribute('stroke-dashoffset'); if (OCHO()) path.setAttribute('stroke-dasharray', '8 8'); }
       if (opts.done) opts.done();
     };
     if (reduceMotion()) { place(1, 0); finish(); return; }
@@ -641,6 +776,8 @@ window.isacNombres = (() => {
     return `M ${x1} ${y1} Q ${(x1 + x2) / 2 + (x2 >= x1 ? -arc : arc) * 0.3} ${(y1 + y2) / 2 - arc * 0.2} ${x2} ${y2}`;
   }
 
+  // ruta en cuadritos (la nueva se dibuja completa mientras vuela el balón y después queda punteada)
+  const RUTA8 = puntos => `shape-rendering="crispEdges"${puntos ? ' stroke-dasharray="8 8"' : ''}`;
   function renderField(sk, svg, st, ctx) {
     const { plays, done, lastDrawn, onPlay } = ctx;
     fitView(svg);
@@ -657,14 +794,15 @@ window.isacNombres = (() => {
       const e2 = sk.endPt && p.result === 'inc' ? sk.endPt(p) : null;
       const y2 = e2 ? e2[1] : p.result === 'inc' ? Math.min(Y(100) - 10, Y(p.from) + 150) : p.td ? (p.gy ?? GOAL_Y) : Y(p.to);
       s += `<g data-play="${i}" style="cursor:pointer">`;
-      s += `<path id="kp${i}" d="${d}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round"${p.result === 'inc' ? ' stroke-dasharray="10 10"' : ''} opacity="${i === plays.length - 1 && !done ? 1 : 0.85}"><title>${ctx.esc(sk.tip(p))}<\/title><\/path>`;
+      s += `<path id="kp${i}" d="${d}" fill="none" stroke="${col}" stroke-width="7" ${OCHO() ? RUTA8(p.result === 'inc' || !(i === plays.length - 1 && isNew)) : 'stroke-linecap="round"' + (p.result === 'inc' ? ' stroke-dasharray="10 10"' : '')} opacity="${i === plays.length - 1 && !done ? 1 : 0.85}"><title>${ctx.esc(sk.tip(p))}<\/title><\/path>`;
       s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="26"/>`;
       // inicio de cada jugada (en la pista no: vas siempre por tu carril y los círculos se amontonaban encima de ti)
-      if (sk.inicios !== false) s += `<circle cx="${p.x1 ?? 300}" cy="${Y(p.from)}" r="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
+      if (sk.inicios !== false && OCHO()) s += PX.marca(p.x1 ?? 300, Y(p.from), 9, '#f4f7f5', i + 1);
+      else if (sk.inicios !== false) s += `<circle cx="${p.x1 ?? 300}" cy="${Y(p.from)}" r="8" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
       if (p.result === 'inc') s += TXT(e2 ? e2[0] : p.x2, y2 + 10, '✕', { fill: '#fecaca', size: 30, stroke: '#0f172a' });
       // el letrero del gol de la jugada nueva sale hasta que el balón entra (antes se veía desde el saque)
       if (p.td && !sk.vueltas && !(sk.coreo && i === plays.length - 1 && i > lastDrawn)) s += TXT(sk.net ? 300 : p.x2, sk.net ? Y(100) - 24 : Y(100) + 46, sk.goalShortUpper, { fill: '#fde047', size: 40, font: 'Darker Grotesque, sans-serif', stroke: '#0f172a', sw: 6 });
-      if (sk.inicios !== false) s += TXT(p.x1 ?? 300, Y(p.from) - 14, i + 1, { size: 16, stroke: '#0f172a', sw: 3 });
+      if (sk.inicios !== false && !OCHO()) s += TXT(p.x1 ?? 300, Y(p.from) - 14, i + 1, { size: 16, stroke: '#0f172a', sw: 3 });
       s += `<\/g>`;
     });
     // línea de dónde está el balón. Las marcas T1-T5 de a dónde llega cada nivel se quitaron (2026-12-08d, pedido de
@@ -818,8 +956,142 @@ window.isacNombres = (() => {
     return { x: (FW - w) / 2, y: Math.max(0, Math.min(top - (h - need) / 2, FH - h)), w, h };
   }
 
+  // ---------- canchas de 8 bits ----------
+  const PASTO = ['#2f8f46', '#287d3d', '#3aa353', '#226e35'];
+  const BG8 = {
+    franjas(p, x, y, w, h, paso, a, b, matas = 0) { for (let i = 0; i * paso < h; i++) p.r(x, y + i * paso, w, Math.min(paso, h - i * paso), i % 2 ? b : a); if (matas) p.m(x, y, w, h, matas, [PASTO[2], PASTO[3]], PX.mata(p)); },
+    // público detrás de las gradas: cabezas de colores en filas
+    publico(p, x, y, w, h) { p.r(x, y, w, h, '#1c2530'); const cs = ['#7a3a3a', '#7d6c3f', '#38607f', '#76808a', '#17573f', '#5a4577', '#7a5033']; let s = 31; for (let j = 0; j * 12 < h - 6; j++) for (let i = 0; i * 12 < w; i++) { s = (s * 48271) % 2147483647; const X = x + i * 12 + (j % 2 ? 6 : 0) - 4, Y = y + j * 12 + 2; p.r(X, Y, 6, 4, ['#8a6d55', '#5c4130', '#93795f', '#44302a'][s % 4]); p.r(X - 2, Y + 4, 10, 6, cs[s % 7]); } },
+    nfl() {
+      return PX.fondo('nfl', FW, FH, p => {
+        BG8.franjas(p, 0, 0, FW, FH, 5 * YU, PASTO[0], PASTO[1], 420);
+        // zonas de anotación con ajedrez de dos tonos
+        [[0, '#0b6b4b', '#095a3f', 'ISAC'], [Y(100), '#1f3f9c', '#1a3584', 'KRILLION']].forEach(([y, a, b, t]) => { for (let j = 0; j < 6; j++) for (let i = 0; i < 30; i++) p.r(i * 20, y + j * 20, 20, 20, (i + j) % 2 ? a : b); p.t(300, y + 36, t, 5, '#f4f7f5', '#0b1512'); });
+        for (let yd = 0; yd <= 100; yd += 5) {
+          const y = Y(yd); p.r(18, y - (yd % 100 ? 1 : 3), FW - 36, yd % 100 ? 2 + (yd % 10 ? 0 : 2) : 6, yd % 10 ? '#a9d6b2' : '#f4f7f5');
+          if (yd % 10 === 0 && yd % 100) { const n = String(yd <= 50 ? yd : 100 - yd); [64, FW - 64].forEach((x, i) => { p.t(x, y - 32, n[0], 2, '#f4f7f5', '#1c5a2c'); p.t(x, y + 12, n[1], 2, '#f4f7f5', '#1c5a2c'); }); }
+        }
+        for (let yd = 1; yd < 100; yd++) if (yd % 5) [22, 246, 344, FW - 32].forEach(x => p.r(x, Y(yd) - 1, 10, 2, '#cfe9d5'));
+        p.r(10, 0, 6, FH, '#f4f7f5'); p.r(FW - 16, 0, 6, FH, '#f4f7f5');
+        [12, FH - 18].forEach(y => { p.r(262, y, 76, 6, '#f4c95d'); p.r(262, y + 6, 76, 2, '#a9791f'); p.r(258, y - 4, 8, 14, '#f4c95d'); p.r(334, y - 4, 8, 14, '#f4c95d'); });
+      }) + `<rect id="endzone" x="0" y="${Y(100)}" width="${FW}" height="${EZ}" fill="#f4c95d" fill-opacity="0"/>`;
+    },
+    fut() {
+      const s = PX.fondo('fut', FW, FH, p => {
+        BG8.franjas(p, 0, 0, FW, FH, 60, PASTO[0], PASTO[1], 520);
+        const B = '#f4f7f5', c = (x, y, w, h) => { p.r(x, y, w, 4, B); p.r(x, y + h - 4, w, 4, B); p.r(x, y, 4, h, B); p.r(x + w - 4, y, 4, h, B); };
+        c(20, Y(0) - 2, FW - 40, 100 * YU + 4); p.r(20, Y(50) - 2, FW - 40, 4, B); p.o(300, Y(50), 90, 4, B); p.r(296, Y(50) - 4, 8, 8, B);
+        [[Y(0), 1], [Y(100), -1]].forEach(([y, d]) => { c(130, d > 0 ? y - 2 : y - 200, 340, 202); c(215, d > 0 ? y - 2 : y - 70, 170, 72); p.r(296, y + d * 135 - 4, 8, 8, B); p.o(300, y + d * 135, 95, 4, B, d > 0 ? 43 : 223, d > 0 ? 137 : 317); });
+        [[20, Y(0)], [FW - 20, Y(0)], [20, Y(100)], [FW - 20, Y(100)]].forEach(([x, y]) => { p.r(x - 2, y - 26, 2, 26, '#f4f7f5'); p.r(x, y - 26, 12, 8, '#f4c95d'); });
+        BG8.publico(p, 0, 0, FW, 68); p.r(0, 68, FW, 34, '#0b6b4b'); p.r(0, 68, FW, 4, '#f4c95d'); p.t(300, 76, 'ISAC GAMES   ISAC GAMES', 2, B);
+        p.r(0, Y(100) + 60, FW, 30, '#0b6b4b'); p.r(0, Y(100) + 60, FW, 4, '#f4c95d'); p.t(300, Y(100) + 68, 'PORTERIA RIVAL', 2, B); BG8.publico(p, 0, Y(100) + 90, FW, 30);
+        for (let m = 10; m < 100; m += 10) p.t(50, Y(m) - 5, m + ' M', 1, '#cfe9d5');
+      });
+      const red = PX.fondo('red-fut', 124, 48, p => { p.r(238, Y(100), 124, 48, '#1d5f30'); for (let y = 0; y < 48; y += 8) p.r(238, Y(100) + y, 124, 2, '#cfd8d4'); for (let x = 0; x < 124; x += 8) p.r(238 + x, Y(100), 2, 48, '#cfd8d4'); }, 238, Y(100));
+      return s + `<rect id="endzone" x="0" y="${Y(100)}" width="${FW}" height="60" fill="#f4c95d" fill-opacity="0"/><g id="knet">${red}<\/g>` +
+        PX.fondo('postes-fut', 136, 52, p => { p.r(232, Y(100) - 4, 136, 8, '#ffffff'); p.r(232, Y(100) + 2, 136, 2, '#9aa5ad'); p.r(232, Y(100) - 4, 6, 50, '#ffffff'); p.r(362, Y(100) - 4, 6, 50, '#ffffff'); }, 232, Y(100) - 4) +
+        `<g id="kkeeper" transform="translate(300 ${Y(100) - 16})"><g class="kk">${PX.jugador('portero', { T: '#f5a524', U: '#24262b', P: '#24262b', C: '#f5a524', G: '#f4f7f5' }, 1, { quieto: true, izq: true })}<\/g><\/g>`;
+    },
+    multi(vuelta, final) {
+      return PX.fondo('multi' + (final ? 'F' : vuelta), FW, FH, p => {
+        p.r(0, 0, FW, FH, PASTO[0]); p.m(0, 0, FW, FH, 260, [PASTO[2], PASTO[3]], PX.mata(p));
+        p.r(48, 0, 504, FH, '#b9502f'); p.m(48, 0, 504, FH, 2600, ['#a84427', '#c9613d', '#b04a2b']);
+        for (let k = 0; k <= 6; k++) p.r(58 + k * 80, Y(0), 4, 100 * YU, '#f4f7f5');
+        for (let m = 10; m < 100; m += 10) { p.r(62, Y(m) - 1, 476, 2, '#d98866'); p.t(24, Y(m) - 5, m, 1, '#f4f7f5'); p.t(576, Y(m) - 5, m, 1, '#f4f7f5'); }
+        for (let k = 0; k < 6; k++) p.t(100 + k * 80, Y(0) + 10, k + 1, 2, '#f4f7f5');
+        p.r(58, Y(0) - 3, 484, 6, '#f4f7f5');
+        BG8.publico(p, 0, 0, FW, 60); p.r(0, 60, FW, 34, '#0b6b4b'); p.r(0, 60, FW, 4, '#f4c95d'); p.t(300, 68, 'ESTADIO ISAC', 2, '#f4f7f5');
+        BG8.publico(p, 0, Y(100) + 88, FW, 32);
+        if (final) for (let i = 0; i < 42; i++) for (let j = 0; j < 3; j++) p.r(48 + i * 12, Y(100) + j * 12, 12, 12, (i + j) % 2 ? '#15181f' : '#f4f7f5');
+        else { p.r(48, Y(100) - 2, 504, 6, '#f4f7f5'); p.t(300, Y(100) + 40, `VUELTA ${vuelta + 1}`, 3, '#f4f7f5', '#6d2c18'); }
+      }) + `<rect id="endzone" x="48" y="${Y(100)}" width="504" height="36" fill="#f4c95d" fill-opacity="0"/>`;
+    },
+    nhl() {
+      const s = PX.fondo('nhl', FW, FH, p => {
+        const R = HK_R, x0 = 14, x1 = FW - 14, orilla = y => { const d = Math.max(HK_Y0 + R - y, y - (HK_Y1 - R), 0); return d ? R - Math.sqrt(Math.max(0, R * R - d * d)) : 0; };
+        BG8.publico(p, 0, 0, FW, FH);
+        for (let y = HK_Y0; y < HK_Y1; y += 2) { const o = orilla(y + 1); p.r(x0 + o - 10, y, x1 - x0 - 2 * o + 20, 2, '#15181f'); p.r(x0 + o - 8, y, x1 - x0 - 2 * o + 16, 2, '#f4c95d'); p.r(x0 + o - 2, y, x1 - x0 - 2 * o + 4, 2, '#f4f7f5'); p.r(x0 + o + 2, y, x1 - x0 - 2 * o - 4, 2, '#e4f1f8'); }
+        p.r(x0 + R - 8, HK_Y0 - 8, x1 - x0 - 2 * R + 16, 8, '#f4c95d'); p.r(x0 + R - 8, HK_Y1, x1 - x0 - 2 * R + 16, 8, '#f4c95d');
+        // rayones de los patines
+        p.m(80, HK_Y0 + 50, FW - 160, HK_Y1 - HK_Y0 - 100, 230, ['#ffffff', '#c9dfec'], (x, y, c) => { p.r(x, y, 6, 2, c); p.r(x + 6, y - 2, 6, 2, c); p.r(x + 12, y - 4, 4, 2, c); });
+        const banda = (m, g, c) => { const y = Y(m), o = orilla(y); p.r(x0 + o + 2, y - g / 2, x1 - x0 - 2 * o - 4, g, c); };
+        banda(0, 4, '#dc3b3b'); banda(100, 4, '#dc3b3b'); banda(100 - HK_AZUL, 14, '#2d62d8'); banda(HK_AZUL, 14, '#2d62d8'); banda(50, 12, '#dc3b3b');
+        for (let x = x0 + 8; x < x1 - 8; x += 24) p.r(x, Y(50) - 2, 12, 4, '#f4f7f5');
+        const circ = (cx, cy, c) => { p.o(cx, cy, 100, 4, c); p.d(cx, cy, 10, c); [-1, 1].forEach(k => [-50, 18].forEach(dx => p.r(cx + dx, cy + k * 22 - 1, 32, 4, c))); };
+        p.t(300, Y(50) - 45, 'ISAC', 3, '#0b8a5c'); p.o(300, Y(50), 100, 4, '#2d62d8'); p.d(300, Y(50), 8, '#2d62d8');
+        [11.2, 88.8].forEach(m => { circ(145, Y(m), '#dc3b3b'); circ(455, Y(m), '#dc3b3b'); });
+        [39, 61].forEach(m => { p.d(145, Y(m), 10, '#dc3b3b'); p.d(455, Y(m), 10, '#dc3b3b'); });
+        [[Y(0), 1], [Y(100), -1]].forEach(([y, d]) => { for (let i = 0; i < 40; i += 2) { const w = Math.sqrt(1600 - i * i); p.r(300 - w, d > 0 ? y + i : y - i - 2, w * 2, 2, '#8fd3f5'); } p.o(300, y, 40, 4, '#dc3b3b', d > 0 ? 0 : 180, d > 0 ? 180 : 360); });
+        p.r(268, Y(0) - 26, 64, 26, '#dc3b3b'); p.r(272, Y(0) - 22, 56, 22, '#eef5f9'); for (let x = 276; x < 328; x += 8) p.r(x, Y(0) - 22, 2, 22, '#9fb4c2');
+        [[22, 'TU ZONA'], [43, 'ZONA NEUTRAL'], [80, 'ZONA RIVAL']].forEach(([m, t]) => p.t(300, Y(m), t, 2, '#a9c0ce'));
+      });
+      const red = PX.fondo('red-nhl', 64, 28, p => { p.r(268, Y(100), 64, 28, '#eef5f9'); for (let y = 0; y < 28; y += 6) p.r(268, Y(100) + y, 64, 2, '#9fb4c2'); for (let x = 0; x < 64; x += 6) p.r(268 + x, Y(100), 2, 28, '#9fb4c2'); }, 268, Y(100));
+      return s + `<rect id="endzone" x="44" y="${Y(100)}" width="${FW - 88}" height="2" fill="#dc2626" opacity="0"/><g id="knet">${red}<\/g>` +
+        PX.fondo('marco-nhl', 72, 34, p => { p.r(264, Y(100) - 2, 6, 34, '#dc3b3b'); p.r(330, Y(100) - 2, 6, 34, '#dc3b3b'); p.r(264, Y(100) + 26, 72, 6, '#dc3b3b'); }, 264, Y(100) - 2) +
+        `<g id="kkeeper" transform="translate(300 ${Y(100) - 16})"><g class="kk">${hkGoalie()}<\/g><\/g>`;
+    },
+    nba() {
+      return PX.fondo('nba', 600, 600, p => {
+        // duela: tablas de tres tonos con juntas
+        const t = ['#d99a56', '#d0904c', '#e0a463']; let s = 17;
+        for (let x = 0, i = 0; x < 600; x += 20, i++) { for (let y = -((i * 70) % 160); y < 600; y += 160) { s = (s * 48271) % 2147483647; p.r(x, y, 20, 160, t[s % 3]); p.r(x, y, 20, 2, '#a96b30'); } p.r(x, 0, 2, 600, '#c08040'); }
+        const B = '#f4f7f5', c = (x, y, w, h, g = 4) => { p.r(x, y, w, g, B); p.r(x, y + h - g, w, g, B); p.r(x, y, g, h, B); p.r(x + w - g, y, g, h, B); };
+        p.r(190, 30, 220, 250, '#0b6b4b'); p.m(194, 34, 212, 242, 240, ['#0a5f43', '#0d7853']); c(190, 30, 220, 250); c(8, 8, 584, 584, 6);
+        [[190, 90], [190, 140], [190, 190]].forEach(([, y]) => { p.r(180, y, 10, 6, B); p.r(410, y, 10, 6, B); });
+        p.o(300, 280, 70, 4, B, 0, 180); for (let a = 184; a < 360; a += 24) p.o(300, 280, 70, 4, B, a, a + 12);
+        p.r(34, 30, 4, 110, B); p.r(562, 30, 4, 110, B);
+        // línea de tres (misma medida de siempre: radio 268 a partir de (36,140) y (564,140))
+        p.o(300, 94, 268, 4, B, 10, 170); p.o(300, 86, 45, 4, B, 0, 180); p.d(300, 592, 100, '#0b6b4b'); p.o(300, 592, 100, 4, B, 180, 360); p.r(8, 586, 584, 6, B);
+        p.t(300, 548, 'ISAC', 3, B, '#083d2b');
+        p.r(256, 44, 88, 14, '#0b1512'); p.r(258, 46, 84, 10, '#f4f7f5'); p.r(284, 48, 32, 6, '#e2574c'); p.r(296, 58, 8, 12, '#4b5563');
+      }) + `<g id="knet" style="transform-box:fill-box;transform-origin:50% 0%">${PX.fondo('red-nba', 32, 32, p => { for (let j = 0; j < 7; j++) for (let i = 0; i < 8; i++) if ((i + j) % 2 === 0 && i * 4 >= j && i * 4 <= 28 - j) p.r(284 + i * 4 + (j % 2 ? 0 : 0), 90 + j * 4, 2, 4, '#ffffff'); }, 284, 88)}<\/g>` +
+        `<g id="hoop">${PX.fondo('aro', 40, 24, p => { p.o(300, 86, 16, 4, '#7a3512', 0, 360, 8); p.o(300, 85, 16, 4, '#ee6a1f', 0, 360, 8); }, 280, 74)}<\/g>`;
+    },
+    mlb() {
+      return PX.fondo('mlb', 600, 600, p => {
+        const H = [HOME.x, HOME.y], arco = []; for (let i = 0; i <= 60; i++) { const a = Math.PI * (1.25 + 0.5 * i / 60); arco.push([300 + Math.cos(a) * 368, 520 + Math.sin(a) * 368]); }
+        BG8.publico(p, 0, 0, 600, 600); p.r(0, 262, 600, 338, '#1f6330'); p.m(0, 262, 600, 338, 90, [PASTO[1], '#1a5529'], PX.mata(p));
+        const jardin = e => [H, ...arco.map(([x, y]) => [300 + (x - 300) * e, 520 + (y - 520) * e])];
+        p.f(jardin(1.045), '#0b1512'); p.f(jardin(1.035), '#f4c95d'); p.f(jardin(1.02), '#0b6b4b'); p.f(jardin(0.985), '#b98248'); p.f(jardin(0.94), PASTO[0]);
+        // pasto cortado en franjas y tierra del cuadro
+        for (let k = 0; k < 10; k += 2) { const a = Math.PI * (1.25 + 0.05 * k), b = Math.PI * (1.25 + 0.05 * (k + 1)), q = r => [[300 + Math.cos(a) * r, 520 + Math.sin(a) * r], [300 + Math.cos(b) * r, 520 + Math.sin(b) * r]]; p.f([H, ...q(345)], PASTO[1]); }
+        p.m(120, 190, 360, 160, 70, [PASTO[2], PASTO[3]], PX.mata(p));
+        const cuadro = []; for (let i = 0; i <= 40; i++) { const a = Math.PI * (1.235 + 0.53 * i / 40); cuadro.push([300 + Math.cos(a) * 232, 520 + Math.sin(a) * 232]); }
+        p.f([[300, 548], ...cuadro], '#b98248'); p.m(150, 300, 300, 200, 260, ['#a87339', '#c89257']);
+        p.f([[300, 494], [374, 420], [300, 346], [226, 420]], PASTO[0]); p.f([[300, 494], [337, 457], [263, 383], [226, 420]], PASTO[1]);
+        p.d(300, 420, 18, '#b98248', 14); p.r(290, 416, 20, 6, '#f4f7f5'); p.d(300, 524, 34, '#b98248', 28);
+        p.l(300, 520, 52, 272, 4, '#f4f7f5'); p.l(300, 520, 548, 272, 4, '#f4f7f5');
+        [262, 318].forEach(x => { p.r(x, 500, 20, 2, '#f4f7f5'); p.r(x, 536, 20, 2, '#f4f7f5'); p.r(x, 500, 2, 38, '#f4f7f5'); p.r(x + 18, 500, 2, 38, '#f4f7f5'); });
+        p.r(290, 512, 20, 10, '#ffffff'); p.r(292, 522, 16, 2, '#ffffff'); p.r(294, 524, 12, 2, '#ffffff'); p.r(296, 526, 8, 2, '#ffffff'); p.r(298, 528, 4, 2, '#ffffff');
+        BASES.forEach(([x, y]) => { for (let i = -10; i < 10; i += 2) { const w = 10 - Math.abs(i + 1); p.r(x - w, y + i, w * 2, 2, '#ffffff'); } p.r(x - 6, y + 6, 12, 2, '#cfd8d4'); });
+        p.t(300, 147, '400 FT', 1, '#f4f7f5');
+      });
+    },
+    f1(ym) {
+      const X0 = -120, W = FW + 240;
+      return PX.fondo('f1', W, F1H + 80, p => {
+        const cx = f1cx;
+        BG8.franjas(p, X0, -40, W, F1H + 80, 60, '#2a8241', '#257539', 1500);
+        for (let y = -40; y < F1H + 40; y += 2) {
+          const x = cx(y), blk = Math.floor((y + 4000) / 16) % 2;
+          p.r(x + 158, y, 40, 2, '#4b5563'); if (Math.floor((y + 4000) / 14) % 2) p.r(x + 153, y, 4, 2, '#e2e8f0');
+          p.r(x - 142, y, 284, 2, '#0b1512'); p.r(x - 140, y, 280, 2, blk ? '#dc3b3b' : '#f4f7f5'); p.r(x - 130, y, 260, 2, '#3b414c');
+          p.r(x - 20, y, 40, 2, '#434a56'); if (Math.floor((y + 4000) / 24) % 3 === 0) p.r(x - 1, y, 2, 2, '#8b95a3');
+        }
+        p.m(180, 0, 240, F1H, 1700, ['#343a44', '#474e5b']);
+        // árboles a la izquierda y tribunas de vez en cuando
+        for (let y = 60, i = 0; y < F1H; y += 88, i++) { const x = cx(y) - 206 + (i % 3) * 14 - (i % 2 ? 26 : 0); if (i % 5 === 4) { p.r(x - 20, y - 4, 50, 66, '#0b1512'); BG8.publico(p, x - 18, y - 2, 46, 62); } else { p.d(x, y, 17, '#0f3d1f', 15); p.d(x, y - 3, 15, '#1c6b34', 13); p.d(x - 4, y - 7, 6, '#2f9a4d', 5); } }
+        for (let y = F1_TOP + 9 * F1_GAP; y < F1H; y += 700) 'PITS'.split('').forEach((l, i) => p.t(cx(y + i * 16) + 178, y + i * 16, l, 1, '#e2e8f0'));
+        for (let y = F1_TOP + 4.5 * F1_GAP; y < F1H; y += 900) p.t(cx(y), y - 10, 'DRS', 3, '#59616e');
+      }, X0, -40) +
+        // la meta se mueve en la última vuelta: va aparte
+        PX.fondo('meta' + Math.round(ym), 280, 60, p => { for (let i = 0; i < 22; i++) for (let j = 0; j < 3; j++) p.r(f1cx(ym) - 132 + i * 12, ym + j * 12, 12, 12, (i + j) % 2 ? '#15181f' : '#ffffff'); p.t(f1cx(ym), ym - 22, 'META', 2, '#ffffff', '#0b1512'); }, Math.round((f1cx(ym) - 140) / 2) * 2, Math.round((ym - 24) / 2) * 2) +
+        (() => { let s = ''; for (let y = ym + 135; y < F1H; y += 2 * F1_GAP) { const x = +(f1cx(y) - 159).toFixed(0); s += `<path d="M ${x - 26} ${y - 11} h 52 v 18 h -52 Z" fill="#0b1512"/><path d="M ${x - 24} ${y - 9} h 48 v 14 h -48 Z" fill="#f4f7f5"/>` + PX.rotulo(Math.round((y - ym) / 2) + 'M', x, y - 9); } return s; })();
+    }
+  };
   // --- fondos ---
   function bgNFL() {
+    if (OCHO()) return BG8.nfl();
     let s = `<rect x="0" y="0" width="${FW}" height="${FH}" fill="#2f7d32"/>`;
     for (let i = 0; i < 20; i++) s += `<rect x="0" y="${Y(i * 5)}" width="${FW}" height="${5 * YU}" fill="${i % 2 ? '#2b7430' : '#33873a'}"/>`;
     s += `<rect x="0" y="0" width="${FW}" height="${EZ}" fill="#00593f"/>`;
@@ -847,6 +1119,7 @@ window.isacNombres = (() => {
     return s;
   }
   function bgFut() {
+    if (OCHO()) return BG8.fut();
     let s = `<rect x="0" y="0" width="${FW}" height="${FH}" fill="#2e8b4f"/>`;
     for (let i = 0; i < 12; i++) s += `<rect x="0" y="${i * FH / 12}" width="${FW}" height="${FH / 24}" fill="#287c46"/>`;
     const L = 'stroke="#ffffff" stroke-opacity="0.85" stroke-width="4" fill="none"';
@@ -874,6 +1147,7 @@ window.isacNombres = (() => {
     return s;
   }
   function bgMulti(vuelta = 0, final = true) {
+    if (OCHO()) return BG8.multi(vuelta, final);
     let s = `<rect x="0" y="0" width="${FW}" height="${FH}" fill="#b4532a"/>`;
     for (let k = 0; k <= 6; k++) s += `<line x1="${60 + k * 80}" y1="${Y(0)}" x2="${60 + k * 80}" y2="${Y(100)}" stroke="#fff" stroke-opacity="0.8" stroke-width="3"/>`;
     for (let m = 10; m < 100; m += 10) { s += `<line x1="60" y1="${Y(m)}" x2="540" y2="${Y(m)}" stroke="#fff" stroke-opacity="0.25" stroke-width="2"/>` + TXT(30, Y(m) + 6, m, { size: 15, op: 0.7 }); }
@@ -889,29 +1163,29 @@ window.isacNombres = (() => {
     }
     return s;
   }
-  const ballNFL = () => `<ellipse rx="10" ry="15" fill="#8b4513" stroke="#fff" stroke-width="2"/><line x1="0" y1="-6" x2="0" y2="6" stroke="#fff" stroke-width="2"/>`;
-  const ballFut = () => `<circle r="12" fill="#fff" stroke="#0f172a" stroke-width="2"/><path d="M0 -5 L5 -1 L3 5 L-3 5 L-5 -1 Z" fill="#0f172a"/>`;
+  const ballNFL = () => OCHO() ? PX.pieza('nfl') : `<ellipse rx="10" ry="15" fill="#8b4513" stroke="#fff" stroke-width="2"/><line x1="0" y1="-6" x2="0" y2="6" stroke="#fff" stroke-width="2"/>`;
+  const ballFut = () => OCHO() ? PX.pieza('fut') : `<circle r="12" fill="#fff" stroke="#0f172a" stroke-width="2"/><path d="M0 -5 L5 -1 L3 5 L-3 5 L-5 -1 Z" fill="#0f172a"/>`;
   // jugador visto desde arriba: hombros + casco/cabeza + número
-  const player = (c, n, num) => `<ellipse rx="15" ry="9" fill="${c}" stroke="#0f172a" stroke-width="2"/><circle r="7" fill="${c}" stroke="${n}" stroke-width="2"/>${TXT(0, 4, num, { size: 9, fill: n })}`;
+  const player = (c, n, num) => OCHO() ? PX.jugador('fut', PX.rival(c), num, { izq: true }) : `<ellipse rx="15" ry="9" fill="${c}" stroke="#0f172a" stroke-width="2"/><circle r="7" fill="${c}" stroke="${n}" stroke-width="2"/>${TXT(0, 4, num, { size: 9, fill: n })}`;
   // ficha de jugador (2026-12-08d, pedido de Emilio): solo el color del equipo y el número en blanco, para no saturar de
   // color. ISAC lleva borde blanco para distinguirse sobre el pasto verde.
   const ISAC_C = '#00593f';
-  const ficha = (c, num, borde = '#0f172a') => `<ellipse rx="15" ry="9" fill="${c}" stroke="${borde}" stroke-width="2"/><circle r="7" fill="${c}" stroke="${borde}" stroke-width="1.5"/>${TXT(0, 4, num, { size: 9, fill: '#ffffff' })}`;
+  const ficha = (c, num, borde = '#0f172a', dep = 'fut') => OCHO() ? PX.jugador(dep, c === ISAC_C ? PX.ISAC : PX.rival(c), num, { izq: c !== ISAC_C }) : `<ellipse rx="15" ry="9" fill="${c}" stroke="${borde}" stroke-width="2"/><circle r="7" fill="${c}" stroke="${borde}" stroke-width="1.5"/>${TXT(0, 4, num, { size: 9, fill: '#ffffff' })}`;
   // NFL (2026-12-08d): la ofensiva ISAC (verde) y la defensiva rival (roja) siempre en el campo, formadas en la línea de
   // golpeo (ISAC avanza hacia abajo). Solo decoran.
   function nflSquad(m, bx) {
     const yl = Y(m), cy = y => Math.max(Y(0) - 30, Math.min(Y(100) + 60, y)), cx = x => Math.max(40, Math.min(FW - 40, x));
     const fig = (x, y, html) => `<g transform="translate(${cx(x).toFixed(0)} ${cy(y).toFixed(0)})">${html}<\/g>`;
-    const o = (x, y, n) => fig(x, y, ficha(ISAC_C, n, '#ffffff')), d = (x, y, n) => fig(x, y, ficha('#b91c1c', n));
-    return o(bx, yl - 20, 55) + o(bx - 36, yl - 20, 66) + o(bx + 36, yl - 20, 71) + o(bx, yl - 60, 12) + o(bx - 16, yl - 100, 28) + o(70, yl - 20, 81) + o(530, yl - 20, 88) +
-      d(bx - 36, yl + 22, 93) + d(bx + 36, yl + 22, 97) + d(bx + 8, yl + 78, 54) + d(70, yl + 58, 24) + d(530, yl + 58, 21) + d(bx - 75, yl + 175, 31);
+    const o = (x, y, n) => fig(x, y, ficha(ISAC_C, n, '#ffffff', 'nfl')), d = (x, y, n) => fig(x, y, ficha('#b91c1c', n, undefined, 'nfl'));
+    return PX.porY(o(bx, yl - 20, 55) + o(bx - 36, yl - 20, 66) + o(bx + 36, yl - 20, 71) + o(bx, yl - 60, 12) + o(bx - 16, yl - 100, 28) + o(70, yl - 20, 81) + o(530, yl - 20, 88) +
+      d(bx - 36, yl + 22, 93) + d(bx + 36, yl + 22, 97) + d(bx + 8, yl + 78, 54) + d(70, yl + 58, 24) + d(530, yl + 58, 21) + d(bx - 75, yl + 175, 31));
   }
   // PISTA (2026-12-08d, pedido de Emilio): como F1. Corres siempre por tu carril y los otros 5 corredores avanzan a su
   // ritmo en cada vuelta; cada uno lleva su lugar en la carrera (1-6), así se ve a quién rebasas y quién te rebasa. Solo
   // decora: las reglas siguen siendo los metros de siempre. Al cruzar la meta todos vuelven a salir.
   const MULTI_YO = 260;
   const MULTI_RIV = [[100, 1.5, 11], [180, -0.7, 8], [340, 2.3, 13], [420, -1.9, 6], [500, 0.4, 9.5]];   // carril, salida, metros por vuelta
-  const corredor = (c, n, borde = '#0f172a') => `<ellipse rx="13" ry="8" fill="${c}" stroke="${borde}" stroke-width="2"/><circle r="6" fill="#f5d0a9" stroke="#0f172a" stroke-width="1.5"/>${TXT(0, -11, n, { size: 11, fill: '#ffffff', stroke: '#0f172a', sw: 3 })}`;
+  const corredor = (c, n, borde = '#0f172a') => OCHO() ? `<g class="kcorre">${PX.jugador('pista', PX.rival(c), n)}<\/g>` : `<ellipse rx="13" ry="8" fill="${c}" stroke="${borde}" stroke-width="2"/><circle r="6" fill="#f5d0a9" stroke="#0f172a" stroke-width="1.5"/>${TXT(0, -11, n, { size: 11, fill: '#ffffff', stroke: '#0f172a', sw: 3 })}`;
   const multiRiv = k => MULTI_RIV.map(([x, o, v]) => [x, Math.min(103, 10 + o + v * k)]);   // metros de cada rival tras k vueltas
   function multiVueltas(plays, n) { let k = 0; for (let i = 0; i < n && i < plays.length; i++) k = plays[i].td ? 0 : k + 1; return k; }
   function multiSquad(m, bx, n = 0, plays = []) {
@@ -924,7 +1198,7 @@ window.isacNombres = (() => {
     });
     return o;
   }
-  const ballMulti = () => `<ellipse rx="14" ry="9" fill="#00593f" stroke="#fff" stroke-width="2.5"/><circle r="7" fill="#f5d0a9" stroke="#0f172a" stroke-width="1.5"/>${TXT(0, -13, 'ISAC', { size: 10, fill: '#ffffff', stroke: '#0f172a', sw: 3 })}`;
+  const ballMulti = () => OCHO() ? `<g class="kcorre">${PX.jugador('pista', PX.ISAC, null)}${PX.rotulo('ISAC', 0, -39, '#fde047')}<\/g>` : `<ellipse rx="14" ry="9" fill="#00593f" stroke="#fff" stroke-width="2.5"/><circle r="7" fill="#f5d0a9" stroke="#0f172a" stroke-width="1.5"/>${TXT(0, -13, 'ISAC', { size: 10, fill: '#ffffff', stroke: '#0f172a', sw: 3 })}`;
 
   const COLORS = { 1: '#fde047', 2: '#86efac', 3: '#7dd3fc', 4: '#fb923c', 5: '#e879f9' };
   const T = (names, emojis) => Object.fromEntries([1, 2, 3, 4, 5].map(t => [t, { name: names[t - 1], short: names[t - 1], emoji: emojis[t - 1], color: COLORS[t] }]));
@@ -956,7 +1230,7 @@ window.isacNombres = (() => {
     o += fig(bx - 95, yb + 60, futRival(8));
     o += [-195, -70, 60, 185].map((dx, i) => fig(300 + dx + (bx - 300) * 0.3, ld - (i === 1 || i === 2 ? 0 : 12), futRival([3, 4, 5, 2][i]))).join('');
     o += fig(bx - s * 120, yb + 140, futRival(6));
-    return o;
+    return PX.porY(o);
   }                  // borde del área grande (≈ 83 m): el área mide 200 unidades
   function futGeom(p) {
     if (!p || p.result !== 'gain') return null;
@@ -1040,7 +1314,7 @@ window.isacNombres = (() => {
     const yo = () => futIsac(10), otro = n => futIsac(n), rival = n => futRival(n);
     if (last.result === 'sack') {
       // fuera de lugar: el juez de línea levanta la bandera en la banda
-      const xs = x1 >= 300 ? FW - 14 : 14, j = fig(xs, y1, `<circle r="7" fill="#111827" stroke="#fde047" stroke-width="2"/><g class="kflag"><line x1="0" y1="0" x2="0" y2="-30" stroke="#e5e7eb" stroke-width="3"/><rect x="0" y="-30" width="16" height="11" fill="#fde047" stroke="#b91c1c" stroke-width="2"/><\/g>`);
+      const xs = x1 >= 300 ? FW - 14 : 14, j = fig(xs, y1, OCHO() ? `${PX.jugador('juez', PX.JUEZ, null, { izq: x1 >= 300, quieto: true })}<g class="kflag" transform="translate(${x1 >= 300 ? -12 : 12} -8)"><path d="M -1 -26 H 1 V 0 H -1 Z" fill="#0b1512"/><path d="M 1 -26 H 17 V -14 H 1 Z" fill="#f4c95d"/><path d="M 1 -26 H 9 V -20 H 1 Z M 9 -20 H 17 V -14 H 9 Z" fill="#dc3b3b"/><\/g>` : `<circle r="7" fill="#111827" stroke="#fde047" stroke-width="2"/><g class="kflag"><line x1="0" y1="0" x2="0" y2="-30" stroke="#e5e7eb" stroke-width="3"/><rect x="0" y="-30" width="16" height="11" fill="#fde047" stroke="#b91c1c" stroke-width="2"/><\/g>`);
       const fl = j.querySelector('.kflag');
       if (fl && fl.animate) { fl.style.transformBox = 'fill-box'; fl.style.transformOrigin = '50% 100%'; fl.animate([{ transform: 'rotate(-80deg)' }, { transform: 'rotate(8deg)', offset: 0.35 }, { transform: 'rotate(-10deg)', offset: 0.6 }, { transform: 'rotate(8deg)' }], { duration: 900, fill: 'forwards' }); }
       mover(j, 0, 0, 1700);
@@ -1109,6 +1383,7 @@ window.isacNombres = (() => {
   const HK_AZUL = 64, HK_R = 190;                 // línea azul rival (metro 64) y radio de las esquinas (28 pies)
   const HK_Y0 = Y(0) - 74, HK_Y1 = Y(100) + 74;   // bardas de los fondos (11 pies detrás de cada línea de gol)
   function bgHockey() {
+    if (OCHO()) return BG8.nhl();
     const L = 'fill="none" stroke-width="5"', x0 = 14, x1 = FW - 14, r = HK_R;
     let s = `<rect x="0" y="0" width="${FW}" height="${FH}" fill="#0f172a"/>`;
     // hielo con esquinas redondeadas y barda
@@ -1147,10 +1422,10 @@ window.isacNombres = (() => {
     return s;
   }
   // jugador de hockey visto desde arriba: casco, hombros, número y stick
-  const hkSkater = (c, num, side = 1, borde) => `<line x1="${side * 6}" y1="2" x2="${side * 20}" y2="18" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round"/><line x1="${side * 20}" y1="18" x2="${side * 27}" y2="17" stroke="#7c2d12" stroke-width="4.5" stroke-linecap="round"/>` + ficha(c, num, borde);
+  const hkSkater = (c, num, side = 1, borde) => OCHO() ? ficha(c, num, borde, 'nhl') : `<line x1="${side * 6}" y1="2" x2="${side * 20}" y2="18" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round"/><line x1="${side * 20}" y1="18" x2="${side * 27}" y2="17" stroke="#7c2d12" stroke-width="4.5" stroke-linecap="round"/>` + ficha(c, num, borde);
   const hkIsac = n => hkSkater(ISAC_C, n, 1, '#ffffff');
   const hkRival = n => hkSkater('#dc2626', n, -1);
-  const hkPorteroIsac = () => `<rect x="-20" y="-8" width="40" height="16" rx="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>` + ficha(ISAC_C, 1, '#ffffff');
+  const hkPorteroIsac = () => OCHO() ? PX.jugador('guardameta', PX.ISAC, 1) : `<rect x="-20" y="-8" width="40" height="16" rx="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>` + ficha(ISAC_C, 1, '#ffffff');
   // FACEOFF (2026-12-08d, pedido de Emilio): tras un tiro detenido o un icing el juego se reanuda en el punto de faceoff
   // pintado más cercano a donde sigue tu jugada; si estás antes de tu primer círculo (metro < 8), saca tu portero. Solo
   // se ve: tus metros no cambian. Ganas el faceoff y un pase deja el disco donde sigue tu jugada.
@@ -1171,7 +1446,7 @@ window.isacNombres = (() => {
       if (port) { fig(px, py, hkPorteroIsac(), 1500); FX.float(svg, px, py - 34, 'saca tu portero', '#ffffff', 22, { dur: 1300, rise: 20 }); }
       else {
         fig(px, py - 30, hkIsac(97), 1500); fig(px, py + 30, hkRival(13), 1500);
-        fig(px + 44, py - 6, `<circle r="8" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/><rect x="-6" y="-3" width="12" height="8" fill="#0f172a" opacity="0.8"/>`, 1500);
+        fig(px + 44, py - 6, OCHO() ? PX.jugador('juez', PX.JUEZ, null, { izq: true, quieto: true }) : `<circle r="8" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/><rect x="-6" y="-3" width="12" height="8" fill="#0f172a" opacity="0.8"/>`, 1500);
         FX.float(svg, px, py - 52, 'faceoff', '#ffffff', 24, { dur: 1300, rise: 20 });
       }
       b.setAttribute('transform', `translate(${px} ${py})`); b.setAttribute('opacity', '1');
@@ -1183,8 +1458,8 @@ window.isacNombres = (() => {
     }, 1850);
     return 2600;
   }
-  const hkGoalie = () => `<rect x="-20" y="-8" width="40" height="16" rx="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>` + player('#dc2626', '#ffffff', 30) + `<rect x="10" y="-6" width="12" height="12" rx="3" fill="#7c2d12"/>`;
-  const ballPuck = () => `<ellipse rx="10" ry="7" fill="#0f172a" stroke="#475569" stroke-width="1.5"/><ellipse rx="10" ry="3" cy="-2" fill="#334155"/>`;
+  const hkGoalie = () => OCHO() ? PX.jugador('guardameta', PX.rival('#dc2626'), 30, { izq: true }) : `<rect x="-20" y="-8" width="40" height="16" rx="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>` + player('#dc2626', '#ffffff', 30) + `<rect x="10" y="-6" width="12" height="12" rx="3" fill="#7c2d12"/>`;
+  const ballPuck = () => OCHO() ? PX.pieza('nhl') : `<ellipse rx="10" ry="7" fill="#0f172a" stroke="#475569" stroke-width="1.5"/><ellipse rx="10" ry="3" cy="-2" fill="#334155"/>`;
   // formación alrededor del disco: ISAC (verde) ataca hacia abajo, el rival (rojo) defiende entre el disco y su portería
   function hkSquad(m, bx) {
     const yb = Y(m), lim = Y(100) - 50, cy = y => Math.max(Y(0) - 40, Math.min(lim, y)), cx = x => Math.max(50, Math.min(FW - 50, x));
@@ -1194,7 +1469,7 @@ window.isacNombres = (() => {
     const ld = Math.min(yb + 200, lim - 20);
     o += fig(bx - 90, yb + 70, hkRival(13)) + fig(170 + (bx - 300) * 0.3, ld, hkRival(44)) + fig(430 + (bx - 300) * 0.3, ld - 10, hkRival(2));
     o += fig(bx + 120, yb + 150, hkRival(91)) + fig(bx - 170, yb + 170, hkRival(71));
-    return o;
+    return PX.porY(o);
   }
   function hkGeom(p) {
     if (!p) return null;
@@ -1303,7 +1578,7 @@ window.isacNombres = (() => {
     }
     if (g.kind === 'icing') {
       // el juez de línea levanta el brazo: icing y faceoff de regreso en tu zona
-      const j = fig(g.x2 >= 300 ? FW - 40 : 40, Y(100) + 20, `<circle r="9" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/><rect x="-7" y="-4" width="14" height="10" fill="#0f172a" opacity="0.8"/><line class="kbrazo" x1="0" y1="0" x2="0" y2="-28" stroke="#f8fafc" stroke-width="5" stroke-linecap="round"/>`);
+      const j = fig(g.x2 >= 300 ? FW - 40 : 40, Y(100) + 20, OCHO() ? PX.jugador('juezbrazo', PX.JUEZ, null, { quieto: true }) : `<circle r="9" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/><rect x="-7" y="-4" width="14" height="10" fill="#0f172a" opacity="0.8"/><line class="kbrazo" x1="0" y1="0" x2="0" y2="-28" stroke="#f8fafc" stroke-width="5" stroke-linecap="round"/>`);
       mover(j, 0, 0, dur + 900);
       setTimeout(() => silbato(300, Y(100) - 30, '🙅 ICING · faceoff', 0), dur * 0.8);
       return;
@@ -1349,7 +1624,7 @@ window.isacNombres = (() => {
     types: T(['Carrera por el centro', 'Pase corto a la banda', 'Pase intermedio', 'Jugada explosiva', 'Bomba'], ['🏃', '🎯', '🏈', '💥', '🚀']),
     fail: { inc: { name: 'Pase incompleto', emoji: '✕', text: 'Se acabaron los intentos: 0 yardas.' }, sack: { name: 'Sack', emoji: '🛑', text: 'Se acabó el reloj: 5 yardas de pérdida.' } },
     intro: s => `Arrancas en tu yarda ${s.start} y bajas hacia la end zone rival. Cada respuesta es un pase a otra zona del campo: la carrera va por el centro, el pase corto a la banda y la <strong>bomba<\/strong> cruza media cancha. Touchdown = <strong>+${s.bonus}<\/strong> y el balón vuelve a tu ${s.start}.`,
-    background: bgNFL, ball: ballNFL, squad: nflSquad, mate: () => ficha(ISAC_C, 88, '#ffffff'), rival: () => ficha('#b91c1c', 24)
+    background: bgNFL, ball: ballNFL, squad: nflSquad, mate: () => ficha(ISAC_C, 88, '#ffffff', 'nfl'), rival: () => ficha('#b91c1c', 24, undefined, 'nfl')
   });
   SKINS.fut = fieldSkin({
     id: 'fut', nombre: 'Fútbol', strikeLabel: 'PÉRDIDAS', sticker: 'fut1', start: 10, yd: { 1: 3, 2: 8, 3: 15, 4: 25, 5: 50 }, sackYd: 5, bonus: 70,
@@ -1379,7 +1654,7 @@ window.isacNombres = (() => {
     path: p => { const x = p.x1 ?? MULTI_YO, y1 = Y(p.from), y2 = p.result === 'inc' ? y1 + 14 : p.td ? GOAL_Y : Y(p.to); return `M ${x} ${y1} L ${x} ${y2}`; },
     endPt: p => [p.x1 ?? MULTI_YO, Y(p.from) + 14],
     durFor: (p, d) => (p.result === 'sack' ? 1100 : p.result === 'inc' ? 1300 : d),
-    ballOpts: () => ({ arc: 0, lift: 0, spin: 0, aim: false })
+    ballOpts: () => ({ arc: 0, lift: 0, spin: 0, aim: false, ...(OCHO() ? { streak: null } : {}) })
   });
   SKINS.multi.eventText = p => (p.td ? (p.round >= 4 ? '¡META!' : '¡VUELTA!') : '');
   // en la pista siempre vas por tu carril (solo cambia el dibujo; los metros son los mismos)
@@ -1427,16 +1702,17 @@ window.isacNombres = (() => {
     if (last && last.x1 != null) {
       let k = 0;
       pos.forEach((p, i) => { if (Math.hypot(p[0] - last.x1, p[1] - last.y1) < Math.hypot(pos[k][0] - last.x1, pos[k][1] - last.y1)) k = i; });
-      pos[k][0] = last.x1; pos[k][1] = Math.min(580, last.y1 + 28);
+      pos[k][0] = last.x1; pos[k][1] = OCHO() ? Math.min(584, last.y1 + 62) : Math.min(580, last.y1 + 28);
     }
     let s = '';
     pos.forEach(([x, y], i) => {
-      const d = Math.hypot(HOOP.x - x, HOOP.y - y) || 1, k = Math.min(0.5, 40 / d);
-      s += `<g transform="translate(${(x + (HOOP.x - x) * k).toFixed(0)} ${(y + (HOOP.y - y) * k).toFixed(0)})">${ficha('#b91c1c', NBA_DEF[i])}<\/g>`;
+      const d = Math.hypot(HOOP.x - x, HOOP.y - y) || 1, k = Math.min(0.5, (OCHO() ? 58 : 40) / d);
+      s += `<g transform="translate(${(x + (HOOP.x - x) * k).toFixed(0)} ${(y + (HOOP.y - y) * k).toFixed(0)})">${ficha('#b91c1c', NBA_DEF[i], undefined, 'nba')}<\/g>`;
     });
-    pos.forEach(([x, y, n]) => { s += `<g transform="translate(${x} ${y})">${ficha(ISAC_C, n, '#ffffff')}<\/g>`; });
-    return s;
+    pos.forEach(([x, y, n]) => { s += `<g transform="translate(${x} ${y})">${ficha(ISAC_C, n, '#ffffff', 'nba')}<\/g>`; });
+    return PX.porY(s);
   }
+  const BOLA_NBA = () => OCHO() ? PX.pieza('nba') : `<circle r="13" fill="#ea580c" stroke="#7c2d12" stroke-width="2"/><path d="M -13 0 H 13 M 0 -13 V 13" stroke="#7c2d12" stroke-width="1.5"/>`;
   SKINS.nba = {
     id: 'nba', kind: 'court', scroll: false, aspect: '1 / 1', strikeLabel: 'FALLAS', nombre: 'NBA', sticker: 'basket', hudLabel: 'MARCADOR',
     subtitle: 'Responde lo más nicho posible: entre más rara tu respuesta, más lejano y espectacular el tiro.',
@@ -1470,6 +1746,8 @@ window.isacNombres = (() => {
       svg.setAttribute('viewBox', '0 0 600 600');
       const L = 'stroke="#ffffff" stroke-width="4" fill="none"';
       let s = `<rect width="600" height="600" fill="#d79b5b"/>`;
+      if (OCHO()) s = BG8.nba();
+      else {
       for (let i = 0; i < 15; i++) s += `<rect x="0" y="${i * 40}" width="600" height="20" fill="#cf9252" opacity="0.6"/>`;
       s += `<rect x="190" y="30" width="220" height="250" fill="#00593f" opacity="0.85"/><rect x="190" y="30" width="220" height="250" ${L}/>`;
       s += `<circle cx="300" cy="280" r="70" ${L}/><path d="M 36 30 L 36 140 A 268 268 0 0 0 564 140 L 564 30" ${L}/>`;
@@ -1478,6 +1756,7 @@ window.isacNombres = (() => {
       s += `<line x1="260" y1="56" x2="340" y2="56" stroke="#ffffff" stroke-width="6"/>`;
       s += `<g id="knet" style="transform-box:fill-box;transform-origin:50% 0%"><path d="M 286 90 L 291 112 L 300 117 L 309 112 L 314 90 M 291 112 L 300 96 L 309 112 M 286 90 L 300 117 L 314 90" fill="none" stroke="#ffffff" stroke-opacity="0.85" stroke-width="2"/><\/g>`;
       s += `<circle id="hoop" cx="${HOOP.x}" cy="${HOOP.y}" r="16" fill="none" stroke="#ea580c" stroke-width="5"/>`;
+      }
       s += nbaSquad(plays);
       plays.forEach((p, i) => {
         const x = p.x1 ?? 300, y = p.y1 ?? 250, ok = p.result === 'gain';
@@ -1485,11 +1764,11 @@ window.isacNombres = (() => {
         const bend = Math.abs(x - endX) < 40 ? (i % 2 ? 140 : -140) : 0;
         // el punto de control nunca sube de y=-40: con el "arc" del balón el vuelo se queda dentro de la cancha (antes se cortaba arriba)
         const d = `M ${x} ${y} Q ${(x + endX) / 2 + bend} ${Math.max(-40, Math.min(y, endY) - 90 - Math.abs(y - endY) * 0.25)} ${endX} ${endY}`;
-        s += `<g data-play="${i}" style="cursor:pointer"><path id="kp${i}" d="${d}" fill="none" stroke="${ok ? COLORS[p.tier] : '#fecaca'}" stroke-width="4" stroke-dasharray="${ok ? '' : '8 8'}" opacity="0.9"><title>${ctx.esc(this.tip(p))}<\/title><\/path>`;
-        s += `<circle cx="${x}" cy="${y}" r="15" fill="${ok ? '#16a34a' : '#dc2626'}" stroke="#fff" stroke-width="3"/>${TXT(x, y + 5, ok ? '+' + p.yards : p.result === 'sack' ? '24' : '✕', { size: 13 })}<\/g>`;
+        s += `<g data-play="${i}" style="cursor:pointer"><path id="kp${i}" d="${d}" fill="none" stroke="${ok ? COLORS[p.tier] : '#fecaca'}" stroke-width="4" stroke-dasharray="${ok && !(OCHO() && i <= lastDrawn) ? '' : '8 8'}" opacity="0.9"><title>${ctx.esc(this.tip(p))}<\/title><\/path>`;
+        s += OCHO() ? PX.marca(x, y, 15, ok ? '#16a34a' : '#dc2626', ok ? '+' + p.yards : p.result === 'sack' ? '24' : 'X') + '<\/g>' : `<circle cx="${x}" cy="${y}" r="15" fill="${ok ? '#16a34a' : '#dc2626'}" stroke="#fff" stroke-width="3"/>${TXT(x, y + 5, ok ? '+' + p.yards : p.result === 'sack' ? '24' : '✕', { size: 13 })}<\/g>`;
       });
       const last = plays[plays.length - 1], isNew = last && plays.length - 1 > lastDrawn;
-      if (isNew) s += `<g id="kball"><circle r="13" fill="#ea580c" stroke="#7c2d12" stroke-width="2"/><path d="M -13 0 H 13 M 0 -13 V 13" stroke="#7c2d12" stroke-width="1.5"/><\/g>`;
+      if (isNew) s += `<g id="kball">${BOLA_NBA()}<\/g>`;
       if (last && last.td && done) s += TXT(300, 360, '🔥 EN LLAMAS', { size: 34, font: 'Darker Grotesque, sans-serif', stroke: '#0f172a', sw: 6 });
       svg.innerHTML = s;
       svg.querySelectorAll('g[data-play]').forEach(g => { const i = +g.dataset.play; g.addEventListener('click', () => onPlay(i)); g.addEventListener('mouseenter', () => onPlay(i)); });
@@ -1521,7 +1800,7 @@ window.isacNombres = (() => {
             } else {
               // rebota en el aro y sale
               const ex = HOOP.x + (plays.length % 2 ? 26 : -26), ey = HOOP.y + 20;
-              const g = FX.node(FX.node(FX.layer(svg), 'g', { transform: `translate(${ex} ${ey})` }), 'g', {}, `<circle r="13" fill="#ea580c" stroke="#7c2d12" stroke-width="2"/>`);
+              const g = FX.node(FX.node(FX.layer(svg), 'g', { transform: `translate(${ex} ${ey})` }), 'g', {}, BOLA_NBA());
               const dir = plays.length % 2 ? 1 : -1;
               FX.play(g, [{ transform: 'translate(0px,0px)' }, { transform: `translate(${dir * 40}px,-30px)`, offset: 0.35 }, { transform: `translate(${dir * 90}px,60px)`, offset: 0.75 }, { transform: `translate(${dir * 110}px,40px)`, opacity: 0 }], { duration: 900, easing: 'ease-out' });
               FX.float(svg, HOOP.x, HOOP.y + 80, '✕ ' + this.fail.inc.name, '#fecaca', 30);
@@ -1543,7 +1822,7 @@ window.isacNombres = (() => {
   const MLB_BASES = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 4 }, RUN_BONUS = 20;
   const MLB_LAND = { 1: [[210, 260], [395, 255]], 2: [[150, 205], [450, 200]], 3: [[95, 260], [505, 255]], 4: [[220, 120], [380, 115]], 5: [[300, 30], [300, 30]] };
   // corredor ISAC con su turno al bat en blanco (2026-12-08d: antes un emoji)
-  const runner = (x, y, n = '') => `<circle cx="${x}" cy="${y - 22}" r="11" fill="#00593f" stroke="#fff" stroke-width="3"/>${TXT(x, y - 18, n, { size: 11, fill: '#ffffff' })}`;
+  const runner = (x, y, n = '') => OCHO() ? `<g transform="translate(${x} ${y - 6})">${PX.jugador('corre', PX.ISAC, n === '' ? null : n)}<\/g>` : `<circle cx="${x}" cy="${y - 22}" r="11" fill="#00593f" stroke="#fff" stroke-width="3"/>${TXT(x, y - 18, n, { size: 11, fill: '#ffffff' })}`;
   // la defensiva rival en sus 9 posiciones, con el número de posición del scorebook (1 pitcher … 9 jardinero derecho)
   const MLB_DEF = [[300, 410, 1], [300, 556, 2], [428, 392, 3], [362, 336, 4], [172, 392, 5], [238, 336, 6], [140, 215, 7], [300, 150, 8], [460, 215, 9]];
   // quién está en cada base (turno al bat): se repite la misma cuenta de bases de gain/sack con el número de cada bateador
@@ -1582,7 +1861,7 @@ window.isacNombres = (() => {
   // bola que viaja por varios puntos (lanzamiento, rola, tiros) y el fildeador que la atrapa
   function mlbOut(svg, ponche) {
     const L = FX.layer(svg), pts = ponche ? [[300, 410], [300, 550]] : [[300, 505], [244, 344], [300, 322], [398, 418]];
-    const [sx, sy] = pts[0], bola = FX.node(L, 'circle', { cx: sx, cy: sy, r: 6, fill: '#fff', stroke: '#dc2626', 'stroke-width': 2 });
+    const [sx, sy] = pts[0], bola = OCHO() ? FX.node(L, 'g', {}, PX.pieza('mlb', sx, sy)) : FX.node(L, 'circle', { cx: sx, cy: sy, r: 6, fill: '#fff', stroke: '#dc2626', 'stroke-width': 2 });
     const segs = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])), tot = segs.reduce((a, b) => a + b, 0);
     let acc = 0;
     const frames = pts.map((q, i) => { if (i) acc += segs[i - 1]; return { transform: `translate(${q[0] - sx}px, ${q[1] - sy}px)`, offset: acc / tot }; });
@@ -1629,6 +1908,8 @@ window.isacNombres = (() => {
       const { plays, done, lastDrawn, onPlay } = ctx;
       svg.setAttribute('viewBox', '0 0 600 600');
       let s = `<rect width="600" height="600" fill="#14532d"/>`;
+      if (OCHO()) s = BG8.mlb();
+      else {
       s += `<path d="M ${HOME.x} ${HOME.y} L 40 260 A 368 368 0 0 1 560 260 Z" fill="#2f8a3c"/>`;
       for (let k = 0; k < 9; k++) s += `<path d="M ${HOME.x} ${HOME.y} L ${40 + k * 65} 260 L ${72 + k * 65} 260 Z" fill="#287a34" opacity="0.5"/>`;
       s += `<path d="M 40 260 A 368 368 0 0 1 560 260" fill="none" stroke="#fde047" stroke-width="6"/>` + TXT(300, 135, '400 ft', { size: 14, op: 0.7 });
@@ -1637,25 +1918,26 @@ window.isacNombres = (() => {
       s += `<line x1="${HOME.x}" y1="${HOME.y}" x2="20" y2="220" stroke="#fff" stroke-width="3"/><line x1="${HOME.x}" y1="${HOME.y}" x2="580" y2="220" stroke="#fff" stroke-width="3"/>`;
       s += `<circle cx="300" cy="420" r="16" fill="#b5793f"/><rect x="292" y="417" width="16" height="5" fill="#fff"/>`;
       s += `<path d="M 290 512 L 310 512 L 310 522 L 300 532 L 290 522 Z" fill="#fff"/>`;
+      }
       const bases = (st.bases || [0, 0, 0]), ids = mlbIds(plays);
       const last0 = plays[plays.length - 1], fresh = last0 && plays.length - 1 > lastDrawn && last0.result === 'gain' && last0.before && !reduceMotion();
       BASES.forEach(([x, y], i) => {
-        s += `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" fill="#fff" transform="rotate(45 ${x} ${y})"/>`;
+        if (!OCHO()) s += `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" fill="#fff" transform="rotate(45 ${x} ${y})"/>`;
         // en un batazo nuevo los corredores finales aparecen cuando terminan de correr (ver runRunners)
         if (bases[i]) s += `<g class="krunner"${fresh ? ' opacity="0"' : ''}>${runner(x, y, ids[i] || '')}<\/g>`;
       });
       // defensiva rival y el siguiente bateador ISAC (en un batazo nuevo sale cuando terminan de correr)
-      MLB_DEF.forEach(([x, y, n], i) => { s += `<g transform="translate(${x} ${y})"><g id="kf${i}">${ficha('#1d4ed8', n)}<\/g><\/g>`; });
-      if (!done && plays.length < 5) s += `<g class="krunner"${fresh ? ' opacity="0"' : ''} transform="translate(268 512)">${ficha(ISAC_C, plays.length + 1, '#ffffff')}<\/g>`;
+      MLB_DEF.forEach(([x, y, n], i) => { s += `<g transform="translate(${x} ${y})"><g id="kf${i}">${ficha('#1d4ed8', n, undefined, 'mlb')}<\/g><\/g>`; });
+      if (!done && plays.length < 5) s += `<g class="krunner"${fresh ? ' opacity="0"' : ''} transform="translate(268 512)">${ficha(ISAC_C, plays.length + 1, '#ffffff', 'bat')}<\/g>`;
       s += TXT(510, 560, `${st.runs || 0} C`, { size: 26, font: 'Darker Grotesque, sans-serif', stroke: '#0f172a', sw: 5 });
       plays.forEach((p, i) => {
         if (p.result !== 'gain') { s += `<g data-play="${i}" style="cursor:pointer">${TXT(70 + i * 34, 590, p.result === 'inc' ? 'K' : 'DP', { fill: '#fecaca', size: 18, stroke: '#0f172a', sw: 4 })}<title>${ctx.esc(this.tip(p))}<\/title><\/g>`; return; }
         const x = p.x1, y = p.y1, d = `M ${HOME.x} ${HOME.y} Q ${(HOME.x + x) / 2} ${Math.min(HOME.y, y) - (p.tier >= 4 ? 170 : 70)} ${x} ${y}`;
-        s += `<g data-play="${i}" style="cursor:pointer"><path id="kp${i}" d="${d}" fill="none" stroke="${COLORS[p.tier]}" stroke-width="4" opacity="0.9"><title>${ctx.esc(this.tip(p))}<\/title><\/path>`;
-        s += `<circle cx="${x}" cy="${y}" r="13" fill="${COLORS[p.tier]}" stroke="#0f172a" stroke-width="2"/>${TXT(x, y + 4, i + 1, { fill: '#0f172a', size: 12 })}<\/g>`;
+        s += `<g data-play="${i}" style="cursor:pointer"><path id="kp${i}" d="${d}" fill="none" stroke="${COLORS[p.tier]}" stroke-width="4"${OCHO() && i <= lastDrawn ? ' stroke-dasharray="8 8"' : ''} opacity="0.9"><title>${ctx.esc(this.tip(p))}<\/title><\/path>`;
+        s += OCHO() ? PX.marca(x, y, 13, COLORS[p.tier], i + 1) + '<\/g>' : `<circle cx="${x}" cy="${y}" r="13" fill="${COLORS[p.tier]}" stroke="#0f172a" stroke-width="2"/>${TXT(x, y + 4, i + 1, { fill: '#0f172a', size: 12 })}<\/g>`;
       });
       const last = plays[plays.length - 1], isNew = last && plays.length - 1 > lastDrawn && last.result === 'gain';
-      if (isNew) s += `<g id="kball"><circle r="8" fill="#fff" stroke="#dc2626" stroke-width="2"/><\/g>`;
+      if (isNew) s += `<g id="kball">${OCHO() ? PX.pieza('mlb') : '<circle r="8" fill="#fff" stroke="#dc2626" stroke-width="2"/>'}<\/g>`;
       svg.innerHTML = s;
       svg.querySelectorAll('g[data-play]').forEach(g => { const i = +g.dataset.play; g.addEventListener('click', () => onPlay(i)); g.addEventListener('mouseenter', () => onPlay(i)); });
       const lastAny = plays[plays.length - 1], isNewAny = lastAny && plays.length - 1 > lastDrawn;
@@ -1725,13 +2007,14 @@ window.isacNombres = (() => {
   const f1Yo = (pos, k, v) => { const s = slot(pos, k); if (pos === 1 && v) s.y -= v * 70; return s; };
   const F1_COL = ['#ef4444', '#3b82f6', '#f97316', '#a855f7', '#14b8a6', '#eab308', '#ec4899', '#94a3b8', '#0ea5e9', '#f43f5e'];
   // monoplaza visto desde arriba, con la nariz hacia arriba (-y)
-  const f1Car = (body, accent, label) =>
+  const f1Car = (body, accent, label) => OCHO() ? PX.auto(body === '#00593f' ? '#0b8a5c' : body, accent, label) :
     `<rect x="-17" y="17" width="34" height="7" rx="2" fill="${accent}"/>` +
     [[-15, -15], [15, -15], [-16, 12], [16, 12]].map(([x, y]) => `<rect x="${x - 4}" y="${y - 6}" width="8" height="13" rx="2" fill="#111827"/>`).join('') +
     `<path d="M -9 21 L -11 -2 L -5 -24 L 5 -24 L 11 -2 L 9 21 Z" fill="${body}" stroke="#0f172a" stroke-width="1.5"/>` +
     `<rect x="-16" y="-30" width="32" height="6" rx="2" fill="${accent}"/><circle cy="3" r="4.5" fill="#111827" stroke="${accent}" stroke-width="1.5"/>` +
     (label ? TXT(0, 16, label, { size: 7, fill: '#ffffff' }) : '');
   function bgF1(ym = F1_TOP - 70) {
+    if (OCHO()) return BG8.f1(ym);
     const pts = [];
     for (let y = -40; y <= F1H + 40; y += 24) pts.push([f1cx(y), y]);
     const edge = dx => pts.map(([x, y], i) => `${i ? 'L' : 'M'} ${(x + dx).toFixed(1)} ${y}`).join(' ');
@@ -1766,7 +2049,7 @@ window.isacNombres = (() => {
         `<rect x="16" y="${y + 4}" width="4" height="12" rx="1" fill="${yo ? '#fde047' : F1_COL[(f1Riv(n, me) * 7) % 10]}"/>` +
         TXT(36, y + 15, 'P' + n, { size: 12, anchor: 'middle', fill: n <= 3 ? '#fde047' : '#ffffff' }) + TXT(88, y + 15, yo ? 'ISAC (tú)' : F1_PIL[f1Riv(n, me)][0], { size: 11, fill: yo ? '#fde047' : '#e2e8f0' });
     });
-    return s;
+    return OCHO() ? s.replace(/ rx="\d+"/g, '') : s;
   }
   // recorrido de tu auto según la jugada (de tu lugar al nuevo)
   function f1Path(p, a, b) {
@@ -1861,7 +2144,7 @@ window.isacNombres = (() => {
       const sw = svg.getBoundingClientRect().width || 600;
       plays.forEach((p, i) => {
         const ok = p.result === 'gain', x = sw - 6 - (plays.length - i) * 44;
-        hud += `<g data-play="${i}" style="cursor:pointer"><rect x="${x}" y="10" width="40" height="22" rx="11" fill="${ok ? COLORS[p.tier] : '#fecaca'}"/>${TXT(x + 20, 25, 'P' + p.to, { size: 11, fill: '#0f172a' })}<title>${ctx.esc(this.tip(p))}<\/title><\/g>`;
+        hud += `<g data-play="${i}" style="cursor:pointer"><rect x="${x}" y="10" width="40" height="22" rx="${OCHO() ? 0 : 11}" fill="${ok ? COLORS[p.tier] : '#fecaca'}"/>${TXT(x + 20, 25, 'P' + p.to, { size: 11, fill: '#0f172a' })}<title>${ctx.esc(this.tip(p))}<\/title><\/g>`;
       });
       s += `<g id="khud">${hud}<\/g>`;
       svg.innerHTML = s;
