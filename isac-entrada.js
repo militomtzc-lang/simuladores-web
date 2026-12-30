@@ -7,7 +7,10 @@
    - "Entrar con correo" lleva a perfil.html con el correo ya escrito (se pasa por sessionStorage, nunca
      en la URL). Ahí se acepta el aviso de privacidad, llega el código de 6 dígitos y se crea la cuenta.
    - ?entrada=0 en la URL la apaga (para pruebas).
-   Se carga con <script src="isac-entrada.js" defer></script> en index.html, junto con CUENTAS_ACTIVAS = true. */
+   - En los juegos (2026-12-30) la carga isac-progreso.js y sale al TERMINAR el reto de hoy, sin sesión: «guarda tu
+     racha». Hacía falta porque quien entra directo a un juego nunca ve el hub. Máximo una vez al día; después de
+     3 «Ahora no», una vez por semana (localStorage isac_entrada_fin). Tras registrarse, perfil.html ofrece volver al juego.
+   En el hub se carga con <script src="isac-entrada.js" defer></script> en index.html, junto con CUENTAS_ACTIVAS = true. */
 (function () {
   'use strict';
   var VISTA = 'isac_entrada_vista', CORREO = 'isac_entrada_correo';
@@ -15,7 +18,9 @@
   function conSesion() {
     try { var P = window.ISAC_PROGRESO; var s = P && P.cuenta && P.cuenta.leerSesion(); return !!(s && s.access_token); } catch (e) { return false; }
   }
-  if (/[?&]entrada=0\b/.test(location.search) || conSesion() || ss(true, VISTA) === '1') return;
+  var P0 = window.ISAC_PROGRESO || {}, pagina = P0.paginaActual ? P0.paginaActual() : 'hub', enJuego = pagina !== 'hub';
+  var ROOT = enJuego && P0.cuenta ? P0.cuenta.ROOT : '', FIN = 'isac_entrada_fin';
+  if (/[?&]entrada=0\b/.test(location.search) || conSesion() || (!enJuego && ss(true, VISTA) === '1')) return;
 
   var css =
     '#isac-entrada{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;' +
@@ -42,17 +47,24 @@
     '@media (max-height:560px){#isac-entrada ul{display:none;}}' +
     'html.isac-entrada-abierta,html.isac-entrada-abierta body{overflow:hidden;}';
 
+  function finLeer() { try { return JSON.parse(localStorage.getItem(FIN) || '{}') || {}; } catch (e) { return {}; } }
+  function finToca() {
+    var v = finLeer(), dias = v.d ? Math.round((Date.parse(P0.hoy()) - Date.parse(v.d)) / 864e5) : 99;
+    return dias >= ((v.n || 0) >= 3 ? 7 : 1);
+  }
+
   function abrir() {
     if (document.getElementById('isac-entrada') || conSesion()) return;
     var st = document.createElement('style'); st.id = 'isac-entrada-css'; st.textContent = css; document.head.appendChild(st);
     var raiz = document.createElement('div');
     raiz.id = 'isac-entrada';
     raiz.setAttribute('role', 'dialog'); raiz.setAttribute('aria-modal', 'true'); raiz.setAttribute('aria-labelledby', 'ie-titulo');
+    var racha = enJuego ? P0.rachaLocal() : 0;
     raiz.innerHTML =
       '<div class="ie-card">' +
-        '<img src="assets/ISACLOGOS/saluda.webp" alt="" onerror="this.remove()">' +
-        '<h2 id="ie-titulo">¡Bienvenido a ISAC GAMES!</h2>' +
-        '<p class="ie-lead">Un reto deportivo nuevo cada día. Puedes jugar como invitado o crear tu cuenta gratis con tu correo.</p>' +
+        '<img src="' + ROOT + 'assets/' + (enJuego ? 'ISACLOGOS/celebracion.webp' : 'ISACLOGOS/saluda.webp') + '" alt="" onerror="this.remove()">' +
+        '<h2 id="ie-titulo">' + (!enJuego ? '¡Bienvenido a ISAC GAMES!' : racha > 1 ? '🔥 ¡Llevas ' + racha + ' días seguidos!' : '🔥 ¡Empezaste tu racha!') + '</h2>' +
+        '<p class="ie-lead">' + (enJuego ? 'Regístrate gratis con tu correo para no perderla.' : 'Un reto deportivo nuevo cada día. Puedes jugar como invitado o crear tu cuenta gratis con tu correo.') + '</p>' +
         '<ul>' +
           '<li><span>🔥</span>Tu racha y tus scores quedan guardados, aunque cambies de celular o de computadora.</li>' +
           '<li><span>🏆</span>Apareces con tu apodo en el ranking de rachas.</li>' +
@@ -61,17 +73,17 @@
         '<form novalidate>' +
           '<input type="email" id="ie-correo" inputmode="email" autocomplete="email" placeholder="tu@correo.com" aria-label="Tu correo">' +
           '<p class="ie-err" id="ie-err" aria-live="polite"></p>' +
-          '<button type="submit" class="ie-si">✉️ Entrar con correo</button>' +
+          '<button type="submit" class="ie-si">✉️ ' + (enJuego ? 'Guardar mi racha' : 'Entrar con correo') + '</button>' +
         '</form>' +
-        '<button type="button" class="ie-no" id="ie-invitado">Jugar como invitado</button>' +
-        '<p class="ie-legal">Tu correo nunca aparece en los rankings. <a href="privacidad.html">Aviso de privacidad</a>.</p>' +
+        '<button type="button" class="ie-no" id="ie-invitado">' + (enJuego ? 'Ahora no' : 'Jugar como invitado') + '</button>' +
+        '<p class="ie-legal">Tu correo nunca aparece en los rankings. <a href="' + ROOT + 'privacidad.html">Aviso de privacidad</a>.</p>' +
       '</div>';
     document.body.appendChild(raiz);
     document.documentElement.classList.add('isac-entrada-abierta');
 
     var input = raiz.querySelector('#ie-correo'), err = raiz.querySelector('#ie-err');
     function cerrar() {
-      ss(false, VISTA, '1');
+      if (!enJuego) ss(false, VISTA, '1');
       document.documentElement.classList.remove('isac-entrada-abierta');
       raiz.remove(); st.remove();
       document.removeEventListener('keydown', teclas);
@@ -84,17 +96,33 @@
       else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); }
     }
     document.addEventListener('keydown', teclas);
-    raiz.querySelector('#ie-invitado').addEventListener('click', cerrar);
+    raiz.querySelector('#ie-invitado').addEventListener('click', function () { cerrar(); });
     raiz.querySelector('form').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var c = (input.value || '').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c)) { err.textContent = 'Escribe un correo válido.'; input.focus(); return; }
       ss(false, CORREO, c);
-      location.href = 'perfil.html';
+      if (enJuego) ss(false, 'isac_entrada_volver', pagina);
+      location.href = ROOT + 'perfil.html';
     });
     /* en computadora el cursor va directo al correo; en celular no, para no abrir el teclado sin que lo pidan */
     if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
   }
 
+  if (enJuego) {
+    var pendiente = false;
+    window.addEventListener('isac-fin', function () {
+      if (pendiente || conSesion() || !finToca()) return;
+      pendiente = true;
+      setTimeout(function esperar() {   // primero que vea su resultado, y nunca mientras escribe su apodo
+        var a = document.activeElement;
+        if ((a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) || document.querySelector('dialog[open]') || document.hidden) return setTimeout(esperar, 2000);
+        var v = finLeer();
+        try { localStorage.setItem(FIN, JSON.stringify({ d: P0.hoy(), n: (v.n || 0) + 1 })); } catch (e) {}
+        abrir();
+      }, 4000);
+    });
+    return;
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', abrir); else abrir();
 })();

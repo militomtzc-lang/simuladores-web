@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ISAC GAMES · Recordatorios</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #f8fafc; color: #0f172a; font: 16px/1.5 Sora, system-ui, sans-serif; }
+  main { width: min(420px, calc(100vw - 32px)); background: #fff; border-top: 5px solid #00593f; padding: 24px; box-sizing: border-box; }
+  h1 { margin: 0 0 8px; font-size: 1.35rem; color: #00593f; }
+  button { font: inherit; font-weight: 700; min-height: 48px; width: 100%; border: 0; background: #00593f; color: #fff; cursor: pointer; }
+  button[disabled] { opacity: .55; } a { color: #00593f; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="t">¿Dejar de recibir recordatorios?</h1>
+  <p id="p">Ya no te avisaremos por correo cuando tu racha esté por terminar. Tu cuenta y tus scores se quedan igual.</p>
+  <button id="b" type="button">Sí, ya no quiero recibirlos</button>
+  <p><a href="./">Ir a ISAC GAMES</a></p>
+</main>
+<script>
+/* El token llega después de # para que no quede en bitácoras. Pide un toque porque algunos correos abren las ligas solos. */
+(function () {
+  var tk = location.hash.slice(1), $ = function (i) { return document.getElementById(i); };
+  if (!/^[0-9a-f-]{36}$/i.test(tk)) { $('t').textContent = 'Esta liga no está completa'; $('p').textContent = 'Ábrela otra vez desde el correo o apaga los recordatorios en tu perfil.'; $('b').remove(); return; }
+  $('b').onclick = function () {
+    $('b').disabled = true;
+    fetch('https://jssdaxtpmonhilbyugsw.supabase.co/rest/v1/rpc/isac_recordatorio_baja', { method: 'POST',
+      headers: { apikey: 'sb_publishable_jqW3J8NzJH7rEGRht4L49Q_V9oTDcRo', 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: tk }) })
+      .then(function (r) { if (!r.ok) throw 0; $('t').textContent = 'Listo'; $('p').textContent = 'Ya no te mandaremos recordatorios. Puedes prenderlos otra vez en tu perfil.'; $('b').remove(); })
+      .catch(function () { $('p').textContent = 'No se pudo. Revisa tu conexión e intenta otra vez.'; $('b').disabled = false; });
+  };
+})();
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@
   .check input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: var(--green); }
   .check a { color: var(--green); font-weight: 700; }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .btns[hidden] { display: none; }
   button { font: inherit; font-weight: 700; font-size: .95rem; min-height: 48px; border-radius: 999px; border: 0; padding: 0 20px; cursor: pointer; background: var(--green); color: #fff; }
   button:hover { background: var(--green-hover); }
   button[disabled] { opacity: .55; cursor: default; }
@@ -89,6 +90,7 @@
       <label class="f" for="nick1">Apodo para los rankings <span class="nota">(si es tu primera vez; 2 a 18 caracteres)</span></label>
       <input type="text" id="nick1" maxlength="18" autocomplete="nickname" placeholder="Tu apodo">
       <label class="check"><input type="checkbox" id="acepto"> <span>Leí y acepto el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>. Tu correo nunca aparece en rankings ni se comparte.</span></label>
+      <label class="check" data-rec hidden><input type="checkbox" id="rec1"> <span>Avísame por correo si mi racha está por terminar (opcional; lo puedes apagar cuando quieras).</span></label>
       <div class="btns"><button type="submit" id="bEnviar">Enviarme el código</button></div>
       <div class="msg" id="mCorreo" aria-live="polite"></div>
     </form>
@@ -119,6 +121,7 @@
       <label class="f" for="nick2">Apodo para los rankings (2 a 18 caracteres)</label>
       <input type="text" id="nick2" maxlength="18" autocomplete="nickname" placeholder="Tu apodo">
       <label class="check"><input type="checkbox" id="acepto2"> <span>Leí y acepto el <a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label>
+      <label class="check" data-rec hidden><input type="checkbox" id="rec2"> <span>Avísame por correo si mi racha está por terminar (opcional; lo puedes apagar cuando quieras).</span></label>
       <div class="btns"><button type="submit" id="bRegistrar">Crear mi cuenta</button><button type="button" class="sec" id="bCancelar">Cancelar</button></div>
       <div class="msg" id="mRegistro" aria-live="polite"></div>
     </form>
@@ -130,6 +133,7 @@
       <div class="quien"><b id="pNick"></b><span id="pCorreo"></span></div>
       <p class="nota" id="pDesde"></p>
       <div class="msg" id="mPerfil" aria-live="polite"></div>
+      <div class="btns" id="pVolver" hidden><button type="button" id="bVolver">▶ Volver a mi juego</button></div>
     </section>
     <section class="kpis" id="kpis"></section>
     <section class="panel">
@@ -149,6 +153,8 @@
     <section class="panel">
       <h2>Tu cuenta</h2>
       <p class="nota" id="pDisp"></p>
+      <label class="check" data-rec hidden><input type="checkbox" id="rec3"> <span>Avísame por correo si mi racha está por terminar (opcional; lo puedes apagar cuando quieras).</span></label>
+      <div class="msg" id="mRec" aria-live="polite"></div>
       <div class="btns">
         <button type="button" class="sec" id="bSalir">Cerrar sesión</button>
         <button type="button" class="peligro" id="bBorrar">Borrar mi cuenta</button>
@@ -162,7 +168,9 @@
 <script>
 (function () {
   var P = window.ISAC_PROGRESO, C = P && P.cuenta;
-  var VERSION_AVISO = 'v1-2026-12';
+  var VERSION_AVISO = 'v2-2026-12';
+  /* Recordatorios de racha por correo (JuegosISAC/racha_correo/). En false no se ven las casillas ni se guarda nada. */
+  var RECORDATORIOS_ACTIVOS = false;
   var PEND = 'isac_registro_pendiente';
   var NOMBRES = { weddle: 'Franchise Guesser', jeopardy: 'ISACtrivia', strands: 'StatStrands', connections: 'ISAC-Connections',
     missing_xi: 'Missing XI', krillion: 'ISAC-Krillion', adivina: 'ISACBOT Adivina', grid: 'ISAC-Grid',
@@ -184,6 +192,8 @@
   function nickValido(n) { n = (n || '').trim(); return n.length >= 2 && n.length <= 18 && !/[<>\u0000-\u001f]/.test(n); }
   function correoValido(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e || ''); }
   function hoyCdmx() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }); }
+
+  if (RECORDATORIOS_ACTIVOS) document.querySelectorAll('[data-rec]').forEach(function (x) { x.hidden = false; });
 
   if (!C) { $('cargando').textContent = 'No se pudo cargar. Recarga la página.'; return; }
 
@@ -238,7 +248,7 @@
     if (!$('acepto').checked) return msg('mCorreo', 'Para crear tu cuenta necesitas aceptar el aviso de privacidad.', 'err');
     $('bEnviar').disabled = true; msg('mCorreo', 'Enviando…');
     enviar(email).then(function () {
-      setPend({ email: email, nick: nick, version: VERSION_AVISO, t: Date.now() });
+      setPend({ email: email, nick: nick, version: VERSION_AVISO, rec: RECORDATORIOS_ACTIVOS && $('rec1').checked, t: Date.now() });
       mostrarCodigo(email);
       cuentaAtras();
     }).catch(function (e) { msg('mCorreo', errAuth(e), 'err'); })
@@ -291,6 +301,17 @@
   function registrar(nick, version) {
     return C.rpc('isac_cuenta_registrar', { p_nickname: nick || null, p_device: C.deviceId(), p_secreto: C.secreto(), p_version: version || null }, true);
   }
+  /* si falla, la cuenta se crea igual: la casilla sigue en el perfil */
+  function recordar(si, version, r) {
+    return si ? C.rpc('isac_recordatorio', { p_activo: true, p_version: version }, true).then(function () { return r; }, function () { return r; }) : r;
+  }
+  $('rec3').addEventListener('change', function () {
+    var c = $('rec3'), quiere = c.checked; c.disabled = true; msg('mRec', '');
+    C.rpc('isac_recordatorio', { p_activo: quiere, p_version: VERSION_AVISO }, true)
+      .then(function (v) { c.checked = v === true; msg('mRec', v ? 'Te avisaremos si tu racha está por terminar.' : 'Ya no te mandaremos recordatorios.', 'ok'); })
+      .catch(function () { c.checked = !quiere; msg('mRec', 'No se pudo guardar. Intenta de nuevo.', 'err'); })
+      .then(function () { c.disabled = false; });
+  });
   function despuesDeEntrar() {
     return C.rpc('isac_mi_cuenta', {}, true).then(function (c) {
       if (!c) { C.guardarSesion(null); return inicio(); }
@@ -300,7 +321,7 @@
       var p = pend();
       var nick = (p && p.nick) || (localStorage.getItem('isac_player_nickname') || '').trim();
       if (p && p.version && p.email === (c.email || '').toLowerCase() && nickValido(nick)) {
-        return registrar(nick, p.version).then(listo).catch(function (e) { pedirRegistro(c.email, nick, e); });
+        return registrar(nick, p.version).then(function (r) { return recordar(p.rec, p.version, r); }).then(listo).catch(function (e) { pedirRegistro(c.email, nick, e); });
       }
       pedirRegistro(c.email, nick);
     }).catch(function (e) {
@@ -311,7 +332,7 @@
   function pedirRegistro(email, nick, err) {
     $('tRegistro').textContent = 'Entraste como ' + (email || 'tu correo') + '. Elige el apodo con el que aparecerás en los rankings.';
     $('nick2').value = nickValido(nick) ? nick : '';
-    var p = pend(); $('acepto2').checked = !!(p && p.version);
+    var p = pend(); $('acepto2').checked = !!(p && p.version); $('rec2').checked = !!(p && p.rec);
     msg('mRegistro', err ? mensajeRegistro(err) : '', err ? 'err' : '');
     vista('vRegistro');
   }
@@ -325,7 +346,7 @@
     if (!nickValido(nick)) return msg('mRegistro', 'El apodo debe tener de 2 a 18 caracteres (sin < ni >).', 'err');
     if (!$('acepto2').checked) return msg('mRegistro', 'Necesitas aceptar el aviso de privacidad.', 'err');
     $('bRegistrar').disabled = true; msg('mRegistro', 'Creando tu cuenta…');
-    registrar(nick, VERSION_AVISO).then(listo).catch(function (e) { msg('mRegistro', mensajeRegistro(e), 'err'); })
+    registrar(nick, VERSION_AVISO).then(function (r) { return recordar(RECORDATORIOS_ACTIVOS && $('rec2').checked, VERSION_AVISO, r); }).then(listo).catch(function (e) { msg('mRegistro', mensajeRegistro(e), 'err'); })
       .then(function () { $('bRegistrar').disabled = false; });
   });
   $('bCancelar').addEventListener('click', function () { salir(); });
@@ -401,6 +422,12 @@
       b.appendChild(el('span', 'v', fmt(x.n))); box.appendChild(b);
     });
     $('pDisp').textContent = 'Dispositivos ligados: ' + fmt(d.dispositivos) + '. En cada celular o computadora donde entres, tu racha y tus scores se suman aquí.';
+    /* si vino del popup de un juego (isac-entrada.js), un botón para regresar a él */
+    try {
+      var vj = sessionStorage.getItem('isac_entrada_volver');
+      if (vj && /^[a-z-]+$/.test(vj)) { $('bVolver').onclick = function () { sessionStorage.removeItem('isac_entrada_volver'); location.href = vj === 'messi' ? 'messi/juego.html' : vj + '/'; }; $('pVolver').hidden = false; }
+    } catch (e) {}
+    if (RECORDATORIOS_ACTIVOS) C.rpc('isac_recordatorio', {}, true).then(function (v) { $('rec3').checked = v === true; }).catch(function () {});
     vista('vPerfil');
   }
 

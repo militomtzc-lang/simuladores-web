@@ -88,6 +88,7 @@
       dia[r.juego] = { pts: r.pts, t: Date.now() };
       escribir(p);
     }
+    if (!antes) try { window.dispatchEvent(new CustomEvent('isac-fin', { detail: r })); } catch (e) {}   // lo oye isac-entrada.js
     avisarRacha(r.juego);
     try { trackJuego('fin', r.juego, r.fecha, r.pts); } catch (e) {}
   }
@@ -572,7 +573,7 @@
        adaptador del juego en isac-app/<juego>.js. Con ?app=0 en la dirección se ve el juego sin la capa.
      - En el hub (≤ 600 px) carga isac-app-hub.js: la app con pestañas Hoy · Semana · Ranking · Perfil (etapa 2).
      Reglas, puntajes y partidas guardadas NO cambian: la capa solo reacomoda. */
-  var VERSION = 'v2027-01-01e';
+  var VERSION = 'v2027-01-01f';
   var APP_JUEGOS = ['krillion', 'connections', 'grid', 'missing-xi', 'franchise-guesser', 'strands', 'isactrivia', 'adivina', 'higher-lower', 'score-guesser'];   // juegos con adaptador (etapa 1; grid desde v2026-12-02e; missing-xi y franchise-guesser desde v2026-12-02f; strands desde v2026-12-03a; isactrivia desde v2026-12-03b; adivina desde v2026-12-03d; higher-lower y score-guesser desde v2026-12-03e)
   function tactil() {
     try { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { return false; }
@@ -696,6 +697,14 @@
     } catch (e) {}
   })();
   /*isac-app:fin*/
+
+  /* 2026-12-30: en los juegos, el popup «Cómo se juega» (isac-ayuda.js) y la invitación a registrarse al terminar
+     el reto de hoy (isac-entrada.js, la misma pantalla del hub). */
+  if (JUEGOS.indexOf(paginaActual()) >= 0) cuandoListo(function () {
+    ['isac-ayuda.js', 'isac-entrada.js'].forEach(function (f) {
+      var s = document.createElement('script'); s.src = ROOT + f + '?v=' + VERSION; s.async = false; document.head.appendChild(s);
+    });
+  });
 
   window.ISAC_PROGRESO = { hoy: hoy, jugadoHoy: jugadoHoy, rachaLocal: rachaLocal, ranking: ranking, revisar: revisar, cuenta: cuenta,
     version: VERSION, practica: practica, deporteDelReto: deporteDelReto, deporteDe: deporteDe, paginaActual: paginaActual };
