@@ -8,8 +8,8 @@
      en la URL). Ahí se acepta el aviso de privacidad, llega el código de 6 dígitos y se crea la cuenta.
    - ?entrada=0 en la URL la apaga (para pruebas).
    - En los juegos (2026-12-30) la carga isac-progreso.js y sale al TERMINAR el reto de hoy, sin sesión: «guarda tu
-     racha». Hacía falta porque quien entra directo a un juego nunca ve el hub. Máximo una vez al día; después de
-     3 «Ahora no», una vez por semana (localStorage isac_entrada_fin). Tras registrarse, perfil.html ofrece volver al juego.
+     racha». Hacía falta porque quien entra directo a un juego nunca ve el hub. Sale cada vez que termina un reto,
+     hasta que se registre (2026-12-30, pedido de Emilio; antes era una vez al día). Tras registrarse, perfil.html ofrece volver al juego.
    En el hub se carga con <script src="isac-entrada.js" defer></script> en index.html, junto con CUENTAS_ACTIVAS = true. */
 (function () {
   'use strict';
@@ -19,7 +19,7 @@
     try { var P = window.ISAC_PROGRESO; var s = P && P.cuenta && P.cuenta.leerSesion(); return !!(s && s.access_token); } catch (e) { return false; }
   }
   var P0 = window.ISAC_PROGRESO || {}, pagina = P0.paginaActual ? P0.paginaActual() : 'hub', enJuego = pagina !== 'hub';
-  var ROOT = enJuego && P0.cuenta ? P0.cuenta.ROOT : '', FIN = 'isac_entrada_fin';
+  var ROOT = enJuego && P0.cuenta ? P0.cuenta.ROOT : '';
   if (/[?&]entrada=0\b/.test(location.search) || conSesion() || (!enJuego && ss(true, VISTA) === '1')) return;
 
   var css =
@@ -47,12 +47,6 @@
     '@media (max-height:560px){#isac-entrada ul{display:none;}}' +
     'html.isac-entrada-abierta,html.isac-entrada-abierta body{overflow:hidden;}';
 
-  function finLeer() { try { return JSON.parse(localStorage.getItem(FIN) || '{}') || {}; } catch (e) { return {}; } }
-  function finToca() {
-    var v = finLeer(), dias = v.d ? Math.round((Date.parse(P0.hoy()) - Date.parse(v.d)) / 864e5) : 99;
-    return dias >= ((v.n || 0) >= 3 ? 7 : 1);
-  }
-
   function abrir() {
     if (document.getElementById('isac-entrada') || conSesion()) return;
     var st = document.createElement('style'); st.id = 'isac-entrada-css'; st.textContent = css; document.head.appendChild(st);
@@ -68,6 +62,7 @@
         '<ul>' +
           '<li><span>🔥</span>Tu racha y tus scores quedan guardados, aunque cambies de celular o de computadora.</li>' +
           '<li><span>🏆</span>Apareces con tu apodo en el ranking de rachas.</li>' +
+          '<li><span>⏰</span>Si quieres, te avisamos por correo cuando tu racha esté por terminar.</li>' +
           '<li><span>✉️</span>Sin contraseña: te mandamos un código de 6 dígitos a tu correo.</li>' +
         '</ul>' +
         '<form novalidate>' +
@@ -112,13 +107,12 @@
   if (enJuego) {
     var pendiente = false;
     window.addEventListener('isac-fin', function () {
-      if (pendiente || conSesion() || !finToca()) return;
+      if (pendiente || conSesion()) return;
       pendiente = true;
       setTimeout(function esperar() {   // primero que vea su resultado, y nunca mientras escribe su apodo
         var a = document.activeElement;
         if ((a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) || document.querySelector('dialog[open]') || document.hidden) return setTimeout(esperar, 2000);
-        var v = finLeer();
-        try { localStorage.setItem(FIN, JSON.stringify({ d: P0.hoy(), n: (v.n || 0) + 1 })); } catch (e) {}
+        pendiente = false;
         abrir();
       }, 4000);
     });
