@@ -1,24 +1,24 @@
 {
- "generated": "2027-01-01T12:28:22+00:00",
- "today": "2027-01-01",
+ "generated": "2027-01-02T12:06:57+00:00",
+ "today": "2027-01-02",
  "games": [
   {
    "id": "franchise-guesser",
    "name": "Franchise Guesser",
    "auto": true,
    "sports": {
-    "2027-01-01": "mlb",
     "2027-01-02": "nfl",
     "2027-01-03": "fut",
     "2027-01-04": "nba",
     "2027-01-05": "nhl",
     "2027-01-06": "multi",
     "2027-01-07": "mlb",
-    "2027-01-08": "nfl"
+    "2027-01-08": "nfl",
+    "2027-01-09": "fut"
    },
-   "sport": "mlb",
-   "sport_name": "MLB",
-   "days": 16,
+   "sport": "nfl",
+   "sport_name": "NFL",
+   "days": 15,
    "last": "2027-01-17",
    "today_ok": true
   },
@@ -27,19 +27,19 @@
    "name": "ISACtrivia",
    "auto": true,
    "sports": {
-    "2027-01-01": "multi",
     "2027-01-02": "multi",
     "2027-01-03": "multi",
     "2027-01-04": "multi",
     "2027-01-05": "multi",
     "2027-01-06": "multi",
     "2027-01-07": "multi",
-    "2027-01-08": "multi"
+    "2027-01-08": "multi",
+    "2027-01-09": "multi"
    },
    "sport": "multi",
    "sport_name": "Multideporte",
-   "days": 14,
-   "last": "2027-01-15",
+   "days": 30,
+   "last": "2027-02-01",
    "today_ok": true
   },
   {
@@ -47,18 +47,18 @@
    "name": "StatStrands",
    "auto": true,
    "sports": {
-    "2027-01-01": "multi",
     "2027-01-02": "multi",
     "2027-01-03": "multi",
     "2027-01-04": "multi",
     "2027-01-05": "multi",
     "2027-01-06": "multi",
     "2027-01-07": "multi",
-    "2027-01-08": "multi"
+    "2027-01-08": "multi",
+    "2027-01-09": "multi"
    },
    "sport": "multi",
    "sport_name": "Multideporte",
-   "days": 30,
+   "days": 29,
    "last": "2027-01-31",
    "today_ok": true
   },
@@ -67,18 +67,18 @@
    "name": "ISAC-Connections",
    "auto": true,
    "sports": {
-    "2027-01-01": "mlb",
     "2027-01-02": "nfl",
     "2027-01-03": "nba",
     "2027-01-04": "fut",
     "2027-01-05": "mlb",
     "2027-01-06": "nba",
     "2027-01-07": "mlb",
-    "2027-01-08": "nfl"
+    "2027-01-08": "nfl",
+    "2027-01-09": "nba"
    },
-   "sport": "mlb",
-   "sport_name": "MLB",
-   "days": 30,
+   "sport": "nfl",
+   "sport_name": "NFL",
+   "days": 29,
    "last": "2027-01-31",
    "today_ok": true
   },
@@ -87,18 +87,18 @@
    "name": "Missing XI",
    "auto": true,
    "sports": {
-    "2027-01-01": "nfl",
     "2027-01-02": "fut",
     "2027-01-03": "nfl",
     "2027-01-04": "mlb",
     "2027-01-05": "fut",
     "2027-01-06": "mlb",
     "2027-01-07": "nfl",
-    "2027-01-08": "fut"
+    "2027-01-08": "fut",
+    "2027-01-09": "nfl"
    },
-   "sport": "nfl",
-   "sport_name": "NFL",
-   "days": 30,
+   "sport": "fut",
+   "sport_name": "Fútbol",
+   "days": 29,
    "last": "2027-01-31",
    "today_ok": true
   },
@@ -107,18 +107,18 @@
    "name": "ISAC-Krillion",
    "auto": true,
    "sports": {
-    "2027-01-01": "fut",
     "2027-01-02": "nba",
     "2027-01-03": "mlb",
     "2027-01-04": "nfl",
     "2027-01-05": "nba",
     "2027-01-06": "nfl",
     "2027-01-07": "fut",
-    "2027-01-08": "nba"
+    "2027-01-08": "nba",
+    "2027-01-09": "mlb"
    },
-   "sport": "fut",
-   "sport_name": "Fútbol",
-   "days": 30,
+   "sport": "nba",
+   "sport_name": "NBA",
+   "days": 29,
    "last": "2027-01-31",
    "today_ok": true
   },
@@ -127,19 +127,19 @@
    "name": "ISACBOT Adivina",
    "auto": true,
    "sports": {
-    "2027-01-01": "fut",
     "2027-01-02": "multi",
     "2027-01-03": "mlb",
     "2027-01-04": "multi",
     "2027-01-05": "multi",
     "2027-01-06": "nfl",
     "2027-01-07": "fut",
-    "2027-01-08": "multi"
+    "2027-01-08": "multi",
+    "2027-01-09": "mlb"
    },
-   "sport": "fut",
-   "sport_name": "Fútbol",
+   "sport": "multi",
+   "sport_name": "Multideporte",
    "days": 60,
-   "last": "2027-03-02",
+   "last": "2027-03-03",
    "today_ok": true
   },
   {
@@ -147,19 +147,19 @@
    "name": "ISAC-Grid",
    "auto": true,
    "sports": {
-    "2027-01-01": "nba",
     "2027-01-02": "mlb",
     "2027-01-03": "fut",
     "2027-01-04": "nba",
     "2027-01-05": "nfl",
     "2027-01-06": "fut",
     "2027-01-07": "nba",
-    "2027-01-08": "mlb"
+    "2027-01-08": "mlb",
+    "2027-01-09": "fut"
    },
-   "sport": "nba",
-   "sport_name": "NBA",
+   "sport": "mlb",
+   "sport_name": "MLB",
    "days": 60,
-   "last": "2027-03-02",
+   "last": "2027-03-03",
    "today_ok": true
   },
   {
@@ -167,18 +167,18 @@
    "name": "Higher or Lower",
    "auto": true,
    "sports": {
-    "2027-01-01": "nba",
     "2027-01-02": "fut",
     "2027-01-03": "nfl",
     "2027-01-04": "mlb",
     "2027-01-05": "nhl",
     "2027-01-06": "f1",
     "2027-01-07": "nba",
-    "2027-01-08": "fut"
+    "2027-01-08": "fut",
+    "2027-01-09": "nfl"
    },
-   "sport": "nba",
-   "sport_name": "NBA",
-   "days": 31,
+   "sport": "fut",
+   "sport_name": "Fútbol",
+   "days": 30,
    "last": "2027-02-01",
    "today_ok": true
   },
@@ -187,18 +187,18 @@
    "name": "Score Guesser",
    "auto": true,
    "sports": {
-    "2027-01-01": "nfl",
     "2027-01-02": "fut",
     "2027-01-03": "nba",
     "2027-01-04": "mlb",
     "2027-01-05": "f1",
     "2027-01-06": "fut",
     "2027-01-07": "nfl",
-    "2027-01-08": "fut"
+    "2027-01-08": "fut",
+    "2027-01-09": "nba"
    },
-   "sport": "nfl",
-   "sport_name": "NFL",
-   "days": 31,
+   "sport": "fut",
+   "sport_name": "Fútbol",
+   "days": 30,
    "last": "2027-02-01",
    "today_ok": true
   }
